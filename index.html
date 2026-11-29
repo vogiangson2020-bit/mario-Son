@@ -27,24 +27,35 @@ const GAMES=[
   {url:'doi-khang.html',name:'Võ Đài Nhí',info:'Đấu võ 10 trận · 1–2 người',col:'#8e44ad',art:artFight}
 ];
 const LAST='goc-game-chon';
-let sel=0,aT=0,padCount=0,armed=false,leaving=false;
+let sel=0,aT=0,padCount=0,armed=false,leaving=false,row=0,opt=0;
+/* tuỳ chọn hiệu ứng, 3 game cùng đọc */
+const cfg={q:'auto',shake:1};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('bin-hieu-ung')||'{}'));}catch(e){}
+const QNAME={auto:'Tự động',full:'Đầy đủ',lite:'Tiết kiệm'};
+function toggle(i){
+  if(i===0)cfg.q=cfg.q==='auto'?'full':cfg.q==='full'?'lite':'auto';else cfg.shake=cfg.shake?0:1;
+  try{localStorage.setItem('bin-hieu-ung',JSON.stringify(cfg));}catch(e){}
+}
+const OPT=[[W/2-350,424,340,46],[W/2+10,424,340,46]];
 try{sel=Math.min(GAMES.length-1,Math.max(0,+localStorage.getItem(LAST)||0));}catch(e){}
 
 const keys={};
 addEventListener('keydown',e=>{keys[e.code]=1;if(['Space','Enter','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(e.code)>=0)e.preventDefault();});
 addEventListener('keyup',e=>{keys[e.code]=0;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;});
-let prev={left:0,right:0,ok:0};
+let prev={left:0,right:0,up:0,down:0,ok:0};
 function poll(){
-  const r={left:keys.ArrowLeft|keys.KeyA|0,right:keys.ArrowRight|keys.KeyD|0,ok:keys.Enter|keys.Space|keys.KeyZ|0};
+  const r={up:keys.ArrowUp|keys.KeyW|0,down:keys.ArrowDown|keys.KeyS|0,left:keys.ArrowLeft|keys.KeyA|0,right:keys.ArrowRight|keys.KeyD|0,ok:keys.Enter|keys.Space|keys.KeyZ|0};
   const pads=navigator.getGamepads?navigator.getGamepads():[];padCount=0;
   for(const p of pads){
     if(!p||!p.connected)continue;padCount++;
     const b=i=>p.buttons[i]&&(p.buttons[i].pressed||p.buttons[i].value>.5);
-    const lx=p.axes[0]||0;
+    const lx=p.axes[0]||0,ly=p.axes[1]||0;
+    if(ly<-.6||b(12))r.up=1;
+    if(ly>.6||b(13))r.down=1;
     if(lx<-.5||b(14))r.left=1;
     if(lx>.5||b(15))r.right=1;
-    if(p.mapping!=='standard'){const hx=p.axes[6]||0;if(hx<-.5)r.left=1;if(hx>.5)r.right=1;if(b(10)||b(11))r.ok=1;}
+    if(p.mapping!=='standard'){const hy=p.axes[7]||0;if(hy<-.5)r.up=1;if(hy>.5)r.down=1;const hx=p.axes[6]||0;if(hx<-.5)r.left=1;if(hx>.5)r.right=1;if(b(10)||b(11))r.ok=1;}
     if(b(0)||b(1)||b(9))r.ok=1;
   }
   if(!armed&&aT>20&&!r.ok)armed=true;   // chờ nhả nút sau khi quay về từ trong game
@@ -58,11 +69,12 @@ function open(i){
 }
 addEventListener('pageshow',()=>{leaving=false;armed=false;aT=0;});
 
-const CW=290,CH=320,CY=140,GAP=26;
+const CW=290,CH=292,CY=112,GAP=26;
 function cardX(i){return (W-GAMES.length*CW-(GAMES.length-1)*GAP)/2+i*(CW+GAP);}
 cv.addEventListener('pointerdown',e=>{
   const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
   GAMES.forEach((g,i)=>{if(x>=cardX(i)&&x<=cardX(i)+CW&&y>=CY&&y<=CY+CH)open(i);});
+  OPT.forEach(([ox,oy,ow,oh],i)=>{if(x>=ox&&x<=ox+ow&&y>=oy&&y<=oy+oh){row=1;opt=i;toggle(i);}});
 });
 
 function rr(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);ctx.fill();}
@@ -119,22 +131,34 @@ function draw(){
   for(let i=0;i<60;i++){ctx.fillStyle='rgba(255,255,255,'+(.35+.45*Math.sin(aT/25+i))+')';circ((i*167)%W,(i*71)%H,1+i%3*.6);}
   txt('GÓC GAME CỦA BÉ',W/2,64,52,'#ffe066','#7a2a8e');
   GAMES.forEach((gm,i)=>{
-    const on=i===sel,x=cardX(i),y=CY-(on?8:0);
+    const on=i===sel&&row===0,x=cardX(i),y=CY-(on?8+Math.sin(aT/12)*3:0);
     if(on){ctx.fillStyle='rgba(255,224,102,'+(.75+.25*Math.sin(aT/8))+')';rr(x-9,y-9,CW+18,CH+18,30);}
     ctx.fillStyle=on?'#ffffff':'#c9d4ee';rr(x,y,CW,CH,24);
-    ctx.save();ctx.beginPath();ctx.rect(x+16,y+16,CW-32,200);ctx.clip();ctx.translate(x+16,y+16);gm.art(CW-32,200);ctx.restore();
-    txt(gm.name,x+CW/2,y+252,gm.name.length>18?20:25,gm.col,'#241448');
-    txt(gm.info,x+CW/2,y+290,17,'#3a3a5a');
+    ctx.save();ctx.beginPath();ctx.rect(x+16,y+16,CW-32,180);ctx.clip();ctx.translate(x+16,y+16);gm.art(CW-32,180);ctx.restore();
+    txt(gm.name,x+CW/2,y+228,gm.name.length>18?20:25,gm.col,'#241448');
+    txt(gm.info,x+CW/2,y+264,17,'#3a3a5a');
   });
-  txt('◀ ▶ chọn game · A / OK để chơi',W/2,H-52,24,'#fff','#1c1c50');
+  OPT.forEach(([x,y,w,h],i)=>{
+    const on=row===1&&opt===i;
+    if(on){ctx.fillStyle='rgba(255,224,102,'+(.75+.25*Math.sin(aT/8))+')';rr(x-5,y-5,w+10,h+10,18);}
+    ctx.fillStyle=on?'#fff':'rgba(255,255,255,.2)';rr(x,y,w,h,14);
+    txt(i===0?'Hiệu ứng: '+QNAME[cfg.q]:'Rung màn hình: '+(cfg.shake?'Bật':'Tắt'),x+w/2,y+h/2+1,21,on?'#241448':'#fff');
+  });
+  txt(row===0?'◀ ▶ chọn game · A / OK để chơi · ▼ tuỳ chọn':'◀ ▶ chọn · A / OK đổi · ▲ về chọn game',W/2,H-50,22,'#fff','#1c1c50');
   txt(padCount>0?'Tay cầm: đã kết nối ('+padCount+')':'Chưa thấy tay cầm — hãy bấm một nút trên tay cầm',W/2,H-20,17,padCount>0?'#9dff7a':'#ffd0a0','#1c1c50');
 }
 let last=performance.now(),acc=0;
 function tick(){
   aT++;const p=poll();
-  if(p.left)sel=(sel+GAMES.length-1)%GAMES.length;
-  if(p.right)sel=(sel+1)%GAMES.length;
-  if(p.ok)open(sel);
+  if(p.down)row=1;if(p.up)row=0;
+  if(row===0){
+    if(p.left)sel=(sel+GAMES.length-1)%GAMES.length;
+    if(p.right)sel=(sel+1)%GAMES.length;
+    if(p.ok)open(sel);
+  }else{
+    if(p.left)opt=0;if(p.right)opt=1;
+    if(p.ok)toggle(opt);
+  }
 }
 function loop(now){requestAnimationFrame(loop);acc+=Math.min(100,now-last);last=now;while(acc>=1000/60){tick();acc-=1000/60;}draw();}
 requestAnimationFrame(loop);

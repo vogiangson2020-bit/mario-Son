@@ -13,6 +13,20 @@ Sau mỗi màn / đường đua / trận, bảng kết quả có mục **Về m�
 
 Đổi game: trong game, về màn hình tiêu đề rồi bấm **X** (Võ Đài Nhí: bấm **B**), hoặc ở bước chọn số người chơi chọn **Đổi game khác**.
 
+## Hiệu ứng
+
+Ở màn chọn game, bấm **▼** để tới 2 nút tuỳ chọn (dùng chung cho cả 3 game):
+
+- **Hiệu ứng**: *Tự động* (mặc định, máy vẽ chậm thì tự giảm) · *Đầy đủ* · *Tiết kiệm* (ít hạt, tắt cảnh động, nên chọn nếu TV bị giật).
+- **Rung màn hình**: Bật / Tắt.
+
+Game không dùng hiệu ứng chớp sáng toàn màn hình.
+
+- **Chung**: chuyển cảnh vòng tròn, sao bay từng cái và đếm xu cuối màn, pháo giấy, menu nảy, chữ khen.
+- **Mario**: Bin co giãn và bụi chân, khối nảy và xu bay về góc đếm, quái chớp mắt / giật mình / nổ sao, thời tiết từng vùng, đoạn phim mở đầu (hiện khi chọn màn 1, bấm A để bỏ qua) và cảnh đoàn tụ.
+- **Đua xe**: cảm giác tốc độ khi tăng tốc, khói / bụi / tia lửa, cọc bay, xe xoay khi về đích và bục trao giải, máy bay, chim, khán giả vẫy cờ, đường hầm (từ đường 2).
+- **Võ Đài Nhí**: màn siêu chiêu, K.O. quay chậm, chiêu riêng từng nhân vật, kiểu ra sân / đứng chờ / ăn mừng riêng, khớp gối khuỷu tay và chuyển động có đà.
+
 # Võ Đài Nhí
 
 Game đối kháng hoạt hình (không máu me), đấu 3 hiệp, mỗi hiệp 60 giây, ai thắng 2 hiệp trước là thắng.
