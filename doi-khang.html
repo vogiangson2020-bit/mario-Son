@@ -218,6 +218,9 @@ const keys={};let touchUsed=false,tapFlag=0,padCount=0,armed=false,twoP=false;
 const touchS={};
 const NAMES=['left','right','up','down','punch','kick','special','weapon','tf','block','ok','back','start','select','tap'];
 const prev={},inp={},pressed={},prevP=[{},{}],insP=[{},{}],prsP=[{},{}];
+const BTN=['A (0)','B (1)','X (2)','Y (3)','LB (4)','RB (5)','LT (6)','RT (7)','SELECT (8)','START (9)'];
+const COMBO_GAP=18,COMBO_KEEP=24;   // 18 khung ≈ 0,3 giây
+const tfCombo=[{punch:-999,kick:-999,want:0},{punch:-999,kick:-999,want:0}];
 NAMES.forEach(k=>{prev[k]=inp[k]=pressed[k]=0;for(let i=0;i<2;i++)prevP[i][k]=insP[i][k]=prsP[i][k]=0;});
 addEventListener('keydown',e=>{
   keys[e.code]=1;audioInit();
@@ -230,6 +233,7 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=0;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='fight'){state='pause';pm=0;}});
 function newRaw(){const r={};NAMES.forEach(k=>r[k]=0);return r;}
 /* tay cầm: X đấm · A đá · B/Y chiêu · LB/RB/LT/RT đỡ · lên nhảy */
+let padDown=[];
 function padRaw(p,raw){
   const b=i=>p.buttons[i]&&(p.buttons[i].pressed||p.buttons[i].value>.5);
   const ax=p.axes||[],std=p.mapping==='standard',lx=ax[0]||0,ly=ax[1]||0;
@@ -249,7 +253,8 @@ function padRaw(p,raw){
   if(b(4)||b(5))raw.block=1;
   if(b(6)||b(7))raw.tf=1;
   if(b(9)){raw.start=1;}
-  if(b(8))raw.select=1;
+  if(b(8)){raw.select=1;raw.tf=1;}
+  for(let i=0;i<p.buttons.length;i++)if(b(i))padDown.push(i);
   if(raw.ok||raw.start||raw.punch)audioInit();
 }
 function poll(){
@@ -269,7 +274,7 @@ function poll(){
     B.ok=K('KeyF')|K('KeyG');B.back=K('KeyH');
   }
   A.start=K('Enter')|K('KeyP')|K('Escape');
-  const pads=navigator.getGamepads?navigator.getGamepads():[];padCount=0;const list=[];
+  const pads=navigator.getGamepads?navigator.getGamepads():[];padCount=0;padDown=[];const list=[];
   for(const p of pads){if(p&&p.connected){padCount++;list.push(p);}}
   list.forEach((p,i)=>padRaw(p,(twoP&&i>=1)?B:A));
   if(touchUsed){for(const k in touchS)A[k]|=touchS[k];}
@@ -278,6 +283,14 @@ function poll(){
   if(!armed&&aT>20&&!held)armed=true;   // chờ nhả nút sau khi chuyển từ màn chọn game
   [A,B].forEach((r,i)=>{for(const k of NAMES){insP[i][k]=r[k];prsP[i][k]=armed&&r[k]&&!prevP[i][k]?1:0;prevP[i][k]=r[k];}});
   for(const k of NAMES){const u=A[k]|B[k];inp[k]=u;pressed[k]=armed&&u&&!prev[k]?1:0;prev[k]=u;}
+  // X + A "cùng lúc": hai nút được bấm cách nhau không quá COMBO_GAP khung → nhớ yêu cầu biến hình
+  for(let i=0;i<2;i++){
+    const m=tfCombo[i];
+    if(prsP[i].punch)m.punch=aT;
+    if(prsP[i].kick)m.kick=aT;
+    if((prsP[i].punch||prsP[i].kick)&&Math.abs(m.punch-m.kick)<=COMBO_GAP){m.want=COMBO_KEEP;m.punch=-999;m.kick=-999;}
+    else if(m.want>0)m.want--;
+  }
 }
 /* cảm ứng (1 người) */
 const TB={left:[24,H-100,76,76],right:[188,H-100,76,76],up:[106,H-168,76,76],down:[106,H-84,76,76],
@@ -320,7 +333,7 @@ function mkFighter(ch,side,opt){
     ai:{wait:30,hold:{},holdT:0,press:null},pose:null};
 }
 function resetRound(){
-  F.forEach((f,i)=>{revert(f);f.x=i?680:280;f.y=FLOOR;f.vx=f.vy=0;f.face=i?-1:1;f.hp=100;f.shown=100;f.state='idle';f.t=0;f.move=null;f.inv=0;f.combo=0;f.comboT=0;f.pose=null;f.gT=0;f.gCd=0;f.gLock=false;f.bubble=0;
+  F.forEach((f,i)=>{revert(f);f.x=i?680:280;f.y=FLOOR;f.vx=f.vy=0;f.face=i?-1:1;f.hp=100;f.shown=100;f.state='idle';f.t=0;f.move=null;f.inv=0;f.combo=0;f.comboT=0;f.pose=null;f.gT=0;f.gCd=0;f.gLock=false;f.bubble=0;tfCombo[i].want=0;
     f.ai={wait:30,hold:{},holdT:0,press:null};});
   cine=null;orbs=[];fx=[];words=[];timeLeft=ROUND_SEC*60;hitStop=0;shake=0;state='intro';phaseT=130;roundMsg='';SFX.bell();
 }
@@ -408,11 +421,18 @@ function updFighter(f,o,I,P){
     updGuard(f,o,I);
     if(f.tf>0){if(--f.tf===0){revert(f);say(f.x,f.y-180*f.scale,'Hết biến hình','#ccc');bits(f.x,f.y-90,'gold',14,4);}}
     else if(f.canTf)f.tp=Math.min(100,f.tp+.042);
-    // biến hình: nút riêng, hoặc bấm đấm + đá cùng lúc
-    const want=P.tf||(I.punch&&I.kick&&(P.punch||P.kick));
-    if(want&&f.canTf&&f.bubble<=0&&grounded(f)&&(free(f)||(f.state==='attack'&&f.t<=6&&f.move!=='ult'&&f.move!=='tf'))){
-      if(f.tf<=0&&f.tp>=100){f.vx=0;transform(f);startMove(f,'tf');return;}
-      if(P.tf){SFX.no();say(f.x,f.y-180*f.scale,f.tf>0?'Đang biến hình rồi!':'Chưa đủ sức biến hình!','#fff');}
+    // biến hình: nút riêng (LT / RT / SELECT), hoặc X + A
+    const both=!f.cpu&&tfCombo[f.side].want>0;
+    if((P.tf||both)&&f.canTf&&f.bubble<=0){
+      const ready=f.tf<=0&&f.tp>=100;
+      if(ready&&grounded(f)&&(free(f)||(f.state==='attack'&&f.move!=='ult'&&f.move!=='special'&&f.move!=='super'&&f.move!=='tf'))){
+        if(!f.cpu)tfCombo[f.side].want=0;
+        f.vx=0;transform(f);startMove(f,'tf');return;
+      }
+      if(!ready){   // báo cho bé biết vì sao chưa biến được
+        if(!f.cpu)tfCombo[f.side].want=0;
+        SFX.no();say(f.x,f.y-180*f.scale,f.tf>0?'Đang biến hình rồi!':'Chưa đủ sức biến hình!','#fff');
+      }
     }
   }
   if(f.bubble>0){   // bị nhốt trong bong bóng phép: bay lơ lửng rồi nổ
@@ -1220,7 +1240,7 @@ function bar(f,i){
   if(f.canTf||f.tf>0){
     const ty=ey+(f.weapon!=='none'?54:36),tw=130,tx=i?W-24-tw:24,on=f.tf>0,full=f.tp>=100,v=tw*(on?f.tf/(TF_SEC*60):f.tp/100);
     ctx.fillStyle='rgba(0,0,0,.6)';rr(tx-3,ty-3,tw+6,14,5);ctx.fillStyle=on||(full&&aT%16<9)?'hsl('+((aT*9)%360)+',100%,62%)':'#ffb020';ctx.fillRect(i?tx+tw-v:tx,ty,v,8);
-    txt(on?f.ch.form.name:full?(f.cpu?'SẮP BIẾN HÌNH!':'X+A: BIẾN HÌNH!'):'BIẾN HÌNH',i?tx-10:tx+tw+10,ty+4,full||on?15:13,full||on?'#ffe066':'#ffe9c0',i?'right':'left');
+    txt(on?f.ch.form.name:full?(f.cpu?'SẮP BIẾN HÌNH!':'X+A / SELECT: BIẾN!'):'BIẾN HÌNH',i?tx-10:tx+tw+10,ty+4,full||on?15:13,full||on?'#ffe066':'#ffe9c0',i?'right':'left');
   }
   if(f.combo>=2&&f.comboT>0)txt(f.combo+' ĐÒN LIÊN HOÀN!',i?W-150:150,212,24,'#ffd23f');
 }
@@ -1278,7 +1298,7 @@ function drawMode(){
     txt('Người 2: W A S D · F đấm · G đá · H chiêu · R vũ khí · T biến hình · Shift trái đỡ',W/2,H-74,19,'#ffb3d1','center',null);
   }else{
     txt('Tay cầm: X đấm/vũ khí · A đá · B chiêu · Y tuyệt chiêu vũ khí · LB/RB đỡ (1 giây)',W/2,H-146,22,'#ffe066','center',null);
-    txt('X+A (hoặc LT/RT) biến hình · ▼+A quét chân · đỡ mỗi lần tối đa 1 giây',W/2,H-106,20,'#fff','center',null);
+    txt('Biến hình: X+A, LT/RT hoặc SELECT · ▼+A quét chân · đỡ tối đa 1 giây',W/2,H-106,20,'#fff','center',null);
     txt('Bàn phím: mũi tên · J đấm/vũ khí · K đá · L chiêu · U vũ khí · H biến hình · I đỡ',W/2,H-74,19,'#9fe8ff','center',null);
   }
   txt('A chọn · B quay lại',W/2,H-44,16,'#ccc','center',null);
@@ -1361,7 +1381,8 @@ function drawPause(){
   ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,0,W,H);panel(W/2-260,90,520,360);
   txt('TẠM DỪNG',W/2,138,42,'#ffe066');
   menuList(['Đấu tiếp','Đấu lại từ đầu',twoP?'Chọn võ sĩ khác':'Về bản đồ trận'],pm,208,420);
-  txt('X đấm · A đá · B chiêu · Y vũ khí · X+A biến hình · đỡ tối đa 1 giây',W/2,402,18,'#cfe8ff','center',null);
+  txt('X đấm · A đá · B chiêu · Y vũ khí · biến hình: X+A hoặc SELECT',W/2,402,18,'#cfe8ff','center',null);
+  txt('Thử tay cầm — nút đang bấm: '+(padDown.length?padDown.map(i=>BTN[i]||('số '+i)).join(' + '):'(chưa bấm)'),W/2,428,17,'#ffe066','center',null);
 }
 function drawResult(){
   panel(W/2-290,100,580,348);
