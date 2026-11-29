@@ -525,7 +525,7 @@ function tick(){
    VẼ
    ===================================================================== */
 function rr(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);ctx.fill();}
-function circ(x,y,r){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();}
+function circ(x,y,r){ctx.beginPath();ctx.arc(x,y,Math.max(0,r),0,7);ctx.fill();}   // bán kính âm làm trình duyệt báo lỗi
 function oval(x,y,rx,ry,a){ctx.beginPath();ctx.ellipse(x,y,rx,ry,a||0,0,7);ctx.fill();}
 function poly(col,pts){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)ctx.lineTo(pts[i],pts[i+1]);ctx.closePath();ctx.fill();}
 function txt(s,x,y,sz,col,al,st){
@@ -850,8 +850,9 @@ function render(){
 let last=performance.now(),acc=0;
 function loop(now){
   acc+=Math.min(100,now-last);last=now;
+  requestAnimationFrame(loop);   // hẹn trước: một lỗi vẽ không được làm game đứng hình
   while(acc>=1000/60){tick();acc-=1000/60;}
-  render();requestAnimationFrame(loop);
+  try{render();}catch(e){console.error(e);for(let i=0;i<8;i++)ctx.restore();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;}
 }
 requestAnimationFrame(loop);
 </script>

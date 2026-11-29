@@ -1044,8 +1044,9 @@ function render(){
 let last=performance.now(),acc=0;
 function loop(now){
   const dt=Math.min(100,now-last);last=now;acc+=dt;
+  requestAnimationFrame(loop);   // hẹn trước: một lỗi vẽ không được làm game đứng hình
   while(acc>=1000/60){tick();acc-=1000/60;}
-  render();requestAnimationFrame(loop);
+  try{render();}catch(e){console.error(e);W=960;if(players.length)P=players[0];for(let i=0;i<8;i++)ctx.restore();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;}
 }
 requestAnimationFrame(loop);
 </script>

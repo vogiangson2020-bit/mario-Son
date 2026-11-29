@@ -136,7 +136,7 @@ function tick(){
   if(p.right)sel=(sel+1)%GAMES.length;
   if(p.ok)open(sel);
 }
-function loop(now){acc+=Math.min(100,now-last);last=now;while(acc>=1000/60){tick();acc-=1000/60;}draw();requestAnimationFrame(loop);}
+function loop(now){requestAnimationFrame(loop);acc+=Math.min(100,now-last);last=now;while(acc>=1000/60){tick();acc-=1000/60;}draw();}
 requestAnimationFrame(loop);
 </script>
 </body>
