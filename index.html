@@ -18,7 +18,9 @@ canvas{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%
    BIN GIẢI CỨU CÔNG CHÚA — game platformer 10 màn cho bé
    Điều khiển: tay cầm (Gamepad API) · bàn phím · điều khiển TV · cảm ứng
    ===================================================================== */
-const T=32,W=960,H=544,ROWS=17,GR=15;   // GR = hàng đất đầu tiên
+const T=32,H=544,ROWS=17,GR=15;   // GR = hàng đất đầu tiên
+let W=960;                          // bề ngang khung nhìn (1600 khi chia đôi màn hình 2 người)
+const VW2=1280,VS2=.75;             // chế độ 2 người: khung rộng 1280, thu nhỏ 0,75 vào nửa màn hình
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 cv.width=W;cv.height=H;
 function fit(){const s=Math.min(innerWidth/W,innerHeight/H);cv.style.width=Math.floor(W*s)+'px';cv.style.height=Math.floor(H*s)+'px';}
@@ -98,10 +100,8 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=0;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play'){state='pause';pm=0;}});
 addEventListener('gamepadconnected',()=>{audioInit();});
 
-function readPads(raw){
-  const pads=navigator.getGamepads?navigator.getGamepads():[];padCount=0;
-  for(const p of pads){
-    if(!p||!p.connected)continue;padCount++;
+function padRaw(p,raw){
+  {
     const b=i=>p.buttons[i]&&(p.buttons[i].pressed||p.buttons[i].value>.5);
     const ax=p.axes||[],std=p.mapping==='standard';
     const lx=ax[0]||0,ly=ax[1]||0;
@@ -128,20 +128,45 @@ function readPads(raw){
     if(raw.jump||raw.start||raw.fire)audioInit();
   }
 }
+/* 2 người: người 1 = tay cầm 1 hoặc phím mũi tên; người 2 = tay cầm 2 hoặc phím WASD */
+let twoP=false;
+const prevP=[{},{}],insP=[{},{}],prsP=[{},{}];
+NAMES.forEach(k=>{prevP[0][k]=prevP[1][k]=insP[0][k]=insP[1][k]=prsP[0][k]=prsP[1][k]=0;});
+function newRaw(){const r={};NAMES.forEach(k=>r[k]=0);return r;}
+function readPads(rawA,rawB){
+  const pads=navigator.getGamepads?navigator.getGamepads():[];padCount=0;const list=[];
+  for(const p of pads){if(p&&p.connected){padCount++;list.push(p);}}
+  list.forEach((p,i)=>padRaw(p,(twoP&&i>=1)?rawB:rawA));
+}
 function poll(){
-  const raw={};NAMES.forEach(k=>raw[k]=0);
+  const A=newRaw(),B=newRaw();
   const K=c=>keys[c]?1:0;
-  raw.left=K('ArrowLeft')|K('KeyA');raw.right=K('ArrowRight')|K('KeyD');
-  raw.up=K('ArrowUp')|K('KeyW');raw.down=K('ArrowDown')|K('KeyS');
-  raw.jump=K('Space')|K('KeyZ')|K('KeyK');
-  const kbUp=K('ArrowUp')|K('KeyW');
-  raw.fire=K('KeyX')|K('ShiftLeft')|K('ShiftRight')|K('KeyJ');
-  raw.start=K('Enter')|K('Escape')|K('KeyP');
-  readPads(raw);
-  if(touchUsed){raw.left|=touchS.left;raw.right|=touchS.right;raw.jump|=touchS.jump;raw.fire|=touchS.fire;}
-  raw.jp=raw.jump|kbUp;           // nhảy trong lúc chơi (phím lên cũng nhảy cho điều khiển TV)
-  if(tapFlag>0){raw.tap=1;tapFlag--;}
-  for(const k of NAMES){inp[k]=raw[k];pressed[k]=raw[k]&&!prev[k]?1:0;prev[k]=raw[k];}
+  let kbA,kbB=0;
+  if(!twoP){
+    A.left=K('ArrowLeft')|K('KeyA');A.right=K('ArrowRight')|K('KeyD');
+    A.up=K('ArrowUp')|K('KeyW');A.down=K('ArrowDown')|K('KeyS');
+    A.jump=K('Space')|K('KeyZ')|K('KeyK');
+    kbA=K('ArrowUp')|K('KeyW');
+    A.fire=K('KeyX')|K('ShiftLeft')|K('ShiftRight')|K('KeyJ');
+  }else{
+    A.left=K('ArrowLeft');A.right=K('ArrowRight');A.up=K('ArrowUp');A.down=K('ArrowDown');
+    A.jump=K('Space')|K('Slash');kbA=K('ArrowUp');
+    A.fire=K('ShiftRight')|K('Period')|K('ControlRight');
+    B.left=K('KeyA');B.right=K('KeyD');B.up=K('KeyW');B.down=K('KeyS');
+    B.jump=K('KeyF')|K('KeyZ');kbB=K('KeyW');
+    B.fire=K('KeyG')|K('ShiftLeft')|K('KeyX');
+  }
+  A.start=K('Enter')|K('Escape')|K('KeyP');
+  readPads(A,B);
+  if(touchUsed){A.left|=touchS.left;A.right|=touchS.right;A.jump|=touchS.jump;A.fire|=touchS.fire;}
+  A.jp=A.jump|kbA;B.jp=B.jump|kbB;   // nhảy trong lúc chơi (phím lên cũng nhảy cho điều khiển TV)
+  if(tapFlag>0){A.tap=1;tapFlag--;}
+  for(const k of NAMES){
+    const u=A[k]|B[k];
+    inp[k]=u;pressed[k]=u&&!prev[k]?1:0;prev[k]=u;
+    insP[0][k]=A[k];prsP[0][k]=A[k]&&!prevP[0][k]?1:0;prevP[0][k]=A[k];
+    insP[1][k]=B[k];prsP[1][k]=B[k]&&!prevP[1][k]?1:0;prevP[1][k]=B[k];
+  }
 }
 /* cảm ứng */
 const TB={left:[30,H-140,100,100],right:[150,H-140,100,100],fire:[W-290,H-130,100,100],jump:[W-160,H-150,120,120]};
@@ -312,10 +337,20 @@ function killEnemy(e,how){
 }
 
 /* ---------- Người chơi ---------- */
-function initPlayer(){
-  P={x:L.start.x,y:L.start.y,w:22,h:32,vx:0,vy:0,onGround:false,face:1,coyote:0,buf:0,inv:0,hearts:3,fire:false,star:0,dead:0,
-     safe:{x:L.start.x,y:L.start.y},cp:{x:L.start.x,y:L.start.y}};
+let players=[],cin=inp,cpr=pressed,winner=null;
+function vw(){return twoP?VW2:960;}
+function clampCam(c){const mx=L.cols*T-vw();return Math.max(Math.min(L.camMin,mx),Math.min(c,mx));}
+function mkPlayer(i){
+  const x=L.start.x-i*34;
+  return{idx:i,x,y:L.start.y,w:22,h:32,vx:0,vy:0,onGround:false,face:1,coyote:0,buf:0,inv:0,hearts:3,fire:false,star:0,dead:0,cam:0,
+    safe:{x,y:L.start.y},cp:{x,y:L.start.y},cap:i?'#ff5d8f':'#12b5a6'};
 }
+function initPlayers(){players=[mkPlayer(0)];if(twoP)players.push(mkPlayer(1));P=players[0];cin=insP[0];cpr=prsP[0];}
+function eachP(fn){
+  for(let i=0;i<players.length;i++){P=players[i];cin=insP[i];cpr=prsP[i];fn(i);}
+  P=players[0];cin=insP[0];cpr=prsP[0];
+}
+function nearP(x){let b=players[0];for(const p of players){if(p.dead)continue;if(b.dead||Math.abs(p.x-x)<Math.abs(b.x-x))b=p;}return b;}
 function hurt(){
   if(P.inv>0||P.star>0||P.dead||winMode)return;
   SFX.hurt();
@@ -325,9 +360,11 @@ function hurt(){
   else{P.inv=120;P.vy=-7;P.vx=-P.face*3;}
 }
 function resetToCheckpoint(){
-  P.x=P.cp.x;P.y=P.cp.y;P.vx=0;P.vy=0;P.hearts=3;P.fire=false;P.star=0;P.inv=140;P.dead=0;
-  camX=Math.max(L.camMin,Math.min(P.x-W*.42,L.cols*T-W));
-  flash('Thử lại nào! Bin làm được mà!',140);
+  let pos=P.cp;
+  if(players.length>1){const q=players[1-P.idx];if(!q.dead&&q.safe)pos=q.safe;}   // 2 người: hồi sinh cạnh bạn
+  P.x=pos.x;P.y=pos.y;P.vx=0;P.vy=0;P.hearts=3;P.fire=false;P.star=0;P.inv=140;P.dead=0;
+  P.cam=clampCam(P.x+P.w/2-vw()*.42);if(P.idx===0)camX=P.cam;
+  flash(players.length>1?'Hồi sinh cạnh bạn! Cố lên nào!':'Thử lại nào! Bin làm được mà!',140);
 }
 function fellInPit(){
   SFX.hurt();P.hearts--;
@@ -337,14 +374,14 @@ function fellInPit(){
 function updatePlayer(){
   if(P.dead){P.dead++;P.vy=Math.min(13,P.vy+.6);P.y+=P.vy;if(P.dead>85)resetToCheckpoint();return;}
   if(P.inv>0)P.inv--;if(P.star>0)P.star--;
-  const maxv=inp.fire?5.2:3.8,dir=(inp.right?1:0)-(inp.left?1:0),acc=P.onGround?.55:.38;
+  const maxv=cin.fire?5.2:3.8,dir=(cin.right?1:0)-(cin.left?1:0),acc=P.onGround?.55:.38;
   if(dir){P.face=dir;const tg=dir*maxv;
     if(P.vx<tg)P.vx=Math.min(tg,P.vx+acc);else if(P.vx>tg)P.vx=Math.max(tg,P.vx-acc);}
   else{const fr=P.onGround?.5:.12;P.vx=Math.abs(P.vx)<=fr?0:P.vx-Math.sign(P.vx)*fr;}
-  if(pressed.jp)P.buf=8;else if(P.buf>0)P.buf--;
+  if(cpr.jp)P.buf=8;else if(P.buf>0)P.buf--;
   if(P.onGround)P.coyote=7;else if(P.coyote>0)P.coyote--;
   if(P.buf>0&&P.coyote>0){P.vy=-13.2;P.buf=0;P.coyote=0;P.onGround=false;SFX.jump();}
-  if(!inp.jp&&P.vy<-6.5)P.vy=-6.5;
+  if(!cin.jp&&P.vy<-6.5)P.vy=-6.5;
   P.vy=Math.min(13,P.vy+.6);
   P.onGround=false;
   if(moveX(P,P.vx))P.vx=0;
@@ -356,8 +393,8 @@ function updatePlayer(){
   }
   if(P.y>ROWS*T+40){fellInPit();return;}
   // lửa
-  if(pressed.fire&&P.fire&&fireballs.length<2){
-    fireballs.push({x:P.x+P.w/2+P.face*10,y:P.y+14,vx:P.face*6.5,vy:0,t:0});SFX.fire();}
+  if(cpr.fire&&P.fire&&fireballs.filter(f=>f.o===P.idx).length<2){
+    fireballs.push({x:P.x+P.w/2+P.face*10,y:P.y+14,vx:P.face*6.5,vy:0,t:0,o:P.idx});SFX.fire();}
   // nhặt xu / gai
   const c0=Math.floor((P.x+3)/T),c1=Math.floor((P.x+P.w-3)/T),r0=Math.floor((P.y+3)/T),r1=Math.floor((P.y+P.h-1)/T);
   for(let rr=r0;rr<=r1;rr++)for(let cc=c0;cc<=c1;cc++){
@@ -366,26 +403,29 @@ function updatePlayer(){
     else if(t===11&&P.y+P.h>rr*T+18)hurt();
   }
   // cột mốc
-  if(!L.cpOn&&P.x>L.cpX){L.cpOn=true;P.cp={x:L.cpX,y:GR*T-P.h-1};SFX.power();flash('Cột mốc! Bin được lưu lại ở đây.',130);}
-  // cổng boss
-  if(L.boss&&!L.gate&&P.x>(L.gateCol+3)*T){
+  if(!L.cpOn&&P.x>L.cpX){L.cpOn=true;for(const q of players)q.cp={x:L.cpX,y:GR*T-q.h-1};SFX.power();flash('Cột mốc! Bin được lưu lại ở đây.',130);}
+  // cổng boss (2 người: cả hai cùng qua cổng mới đóng)
+  if(L.boss&&!L.gate&&players.every(q=>q.x>(L.gateCol+3)*T)){
     L.gate=true;for(let rw=0;rw<GR;rw++)setTile(L.gateCol,rw,4);
-    L.camMin=(L.gateCol)*T;L.boss.active=true;P.cp={x:(L.gateCol+2)*T,y:GR*T-P.h-1};P.safe={x:P.cp.x,y:P.cp.y};
+    L.camMin=(L.gateCol)*T;L.boss.active=true;
+    for(const q of players){q.cp={x:(L.gateCol+2)*T,y:GR*T-q.h-1};q.safe={x:q.cp.x,y:q.cp.y};}
     SFX.boss();flash(L.n===10?'Rồng Lửa xuất hiện! Nhảy lên đầu nó nhé!':'Rồng con xuất hiện! Nhảy lên đầu nó!',200);
   }
   // cột cờ
-  if(!L.boss&&!winMode&&P.x+P.w>L.flagX){winMode='flag';winT=0;SFX.win();}
+  if(!L.boss&&!winMode&&P.x+P.w>L.flagX){winMode='flag';winner=P;winT=0;SFX.win();}
   // công chúa
-  if(L.princess&&L.cageOpen&&!winMode&&Math.abs(P.x+P.w/2-L.princess.x)<44){winMode='princess';winT=0;SFX.win();}
+  if(L.princess&&L.cageOpen&&!winMode&&Math.abs(P.x+P.w/2-L.princess.x)<44){winMode='princess';winner=P;winT=0;SFX.win();}
 }
 
 /* ---------- Vật phẩm, đạn, kẻ địch, boss ---------- */
 function updItems(){
-  for(const it of items){it.t++;if(overlap(P,it)&&!it.got&&!P.dead){it.got=true;SFX.power();
-    if(it.type==='heart'){P.hearts=Math.min(5,P.hearts+1);flash('Thêm một trái tim!',90);}
-    else if(it.type==='flower'){P.fire=true;flash('Hoa lửa! Bấm X để phun lửa.',150);}
-    else{P.star=480;flash('Ngôi sao! Bin bất tử 8 giây!',120);}
-    burst(it.x+12,it.y+12,'#fff',10,3);}}
+  for(const it of items){it.t++;if(it.got)continue;
+    for(const q of players){if(q.dead||!overlap(q,it))continue;
+      it.got=true;SFX.power();
+      if(it.type==='heart'){q.hearts=Math.min(5,q.hearts+1);flash('Thêm một trái tim!',90);}
+      else if(it.type==='flower'){q.fire=true;flash('Hoa lửa! Bấm X để phun lửa.',150);}
+      else{q.star=480;flash('Ngôi sao! Bất tử 8 giây!',120);}
+      burst(it.x+12,it.y+12,'#fff',10,3);break;}}
   items=items.filter(i=>!i.got);
 }
 function updFireballs(){
@@ -403,7 +443,9 @@ function updFireballs(){
   fireballs=fireballs.filter(f=>!f.dead);
   for(const f of efire){f.t++;f.x+=f.vx;
     if(solidT(Math.floor(f.x/T),Math.floor(f.y/T))||f.t>260)f.dead=true;
-    if(!P.dead&&Math.abs(P.x+P.w/2-(f.x+f.w/2))<P.w/2+f.w/2-2&&Math.abs(P.y+P.h/2-(f.y+f.h/2))<P.h/2+f.h/2-2){f.dead=true;hurt();}}
+    for(const q of players){
+      if(!q.dead&&Math.abs(q.x+q.w/2-(f.x+f.w/2))<q.w/2+f.w/2-2&&Math.abs(q.y+q.h/2-(f.y+f.h/2))<q.h/2+f.h/2-2){f.dead=true;P=q;hurt();}}
+    P=players[0];}
   efire=efire.filter(f=>!f.dead);
 }
 function updEnemy(e){
@@ -411,7 +453,7 @@ function updEnemy(e){
     if(e.dying==='squish'){if(--e.dt<=0)e.remove=true;}
     else{e.vy+=.6;e.y+=e.vy;e.x+=e.vx;if(e.y>ROWS*T+100)e.remove=true;}
     return;}
-  if(e.x>camX+W+120||e.x+e.w<camX-120)return;
+  if(!players.some(q=>e.x<q.cam+vw()+120&&e.x+e.w>q.cam-120))return;
   e.t++;
   if(e.type==='slime'||e.type==='spiky'){
     const sp=e.type==='spiky'?.7:.9;e.vy=Math.min(13,e.vy+.6);
@@ -425,7 +467,7 @@ function updEnemy(e){
     e.y=e.y0+Math.sin(e.t/22)*30;
   }else if(e.type==='hop'){
     e.vy=Math.min(13,e.vy+.6);
-    if(e.onGround){e.vx=0;if(--e.wait<=0){e.vy=-9.5;e.dir=(P.x<e.x)?-1:1;e.vx=e.dir*1.8;e.wait=70+(e.t%40);}}
+    if(e.onGround){e.vx=0;if(--e.wait<=0){e.vy=-9.5;e.dir=(nearP(e.x).x<e.x)?-1:1;e.vx=e.dir*1.8;e.wait=70+(e.t%40);}}
     if(moveX(e,e.vx))e.vx=0;
     e.onGround=false;moveY(e,e.vy,false);
     if(e.y>ROWS*T+60)e.remove=true;
@@ -445,7 +487,7 @@ function updBoss(b){
   b.t++;if(b.inv>0)b.inv--;
   const stun=b.inv>45;
   if(!stun){b.vx=b.patrol*b.spd;if(b.x<=b.lo)b.patrol=1;if(b.x>=b.hi)b.patrol=-1;}else b.vx=0;
-  b.dir=(P.x+P.w/2<b.x+b.w/2)?-1:1;
+  const np=nearP(b.x);b.dir=(np.x+np.w/2<b.x+b.w/2)?-1:1;
   b.vy=Math.min(13,b.vy+.6);
   if(b.onGround&&!stun&&--b.jumpT<=0){b.vy=-11.5;b.jumpT=100+Math.floor(Math.random()*70);}
   if(!stun){b.shootT--;b.glow=b.shootT<35?1:0;
@@ -466,11 +508,12 @@ function updWorld(){
   for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.25;p.life--;}
   parts=parts.filter(p=>p.life>0);
   // va chạm người chơi - kẻ địch
-  if(!P.dead&&!winMode){
+  eachP(()=>{
+    if(P.dead||winMode)return;
     for(const e of enemies){
       if(!e.alive||!overlap(P,e))continue;
       if(P.star>0){killEnemy(e,'fall');continue;}
-      if(e.type!=='spiky'&&P.vy>0&&(P.y+P.h)-e.y<18){killEnemy(e,'squish');P.vy=inp.jp?-11.5:-8;SFX.stomp();burst(e.x+e.w/2,e.y,'#fff',6,2);}
+      if(e.type!=='spiky'&&P.vy>0&&(P.y+P.h)-e.y<18){killEnemy(e,'squish');P.vy=cin.jp?-11.5:-8;SFX.stomp();burst(e.x+e.w/2,e.y,'#fff',6,2);}
       else hurt();
     }
     const b=L.boss;
@@ -479,13 +522,22 @@ function updWorld(){
       else if(P.star>0){if(b.inv<=0)hitBoss();}
       else hurt();
     }
+  });
+  // camera (mỗi người một camera)
+  for(const q of players){
+    const tx=q.x+q.w/2-vw()*.42;
+    q.cam+=(tx-q.cam)*.12;
+    q.cam=clampCam(q.cam);
   }
-  // camera
-  const tx=P.x+P.w/2-W*.42;
-  camX+=(tx-camX)*.12;
-  camX=Math.max(L.camMin,Math.min(camX,L.cols*T-W));
+  camX=players[0].cam;
 }
 function updateWin(){
+  for(const q of players){if(q!==winner){q.vx=0;q.vy=Math.min(13,q.vy+.6);q.onGround=false;moveY(q,q.vy,false);}}
+  P=winner||players[0];
+  updateWin0();
+  P=players[0];
+}
+function updateWin0(){
   winT++;
   if(winMode==='flag'){
     if(winT<35){P.vx=0;P.vy=0;P.x=L.flagX-P.w+2;P.y=Math.min(P.y+3,GR*T-P.h);}
@@ -517,25 +569,44 @@ function finishLevel(msg){
 /* ---------- Các trạng thái ---------- */
 function startLevel(n){
   cur=n;L=buildLevel(n);enemies=L.ents;items=[];parts=[];fireballs=[];efire=[];pops=[];lvCoins=0;
-  winMode=null;winT=0;initPlayer();camX=0;introT=170;msgT=0;state='play';pm=0;musicStart();SFX.menu();
+  winMode=null;winner=null;winT=0;initPlayers();camX=0;introT=170;msgT=0;state='play';pm=0;musicStart();SFX.menu();
 }
 function updatePlay(){
   if(introT>0)introT--;
   if(winMode){updateWin();updWorld();return;}
   if(pressed.start){state='pause';pm=0;SFX.menu();return;}
-  updatePlayer();updWorld();
+  eachP(()=>updatePlayer());updWorld();
 }
 function menuNav(n,idx){
   if(pressed.up)idx=(idx+n-1)%n;if(pressed.down)idx=(idx+1)%n;return idx;
 }
+let mm=0;
 function updTitle(){
-  if(pressed.jump||pressed.start||pressed.tap){state='select';sel=Math.max(0,Math.min(save.unlocked,10)-1);SFX.menu();}
+  if(pressed.jump||pressed.start||pressed.tap){state='mode';mm=twoP?1:0;SFX.menu();}
+}
+function updMode(){
+  mm=menuNav(2,mm);
+  if(pressed.fire){state='title';return;}
+  if(pressed.jump||pressed.start||pressed.tap){twoP=mm===1;state='select';sel=Math.max(0,Math.min(save.unlocked,10)-1);SFX.menu();}
+}
+function drawMode(){
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2b6fd6');g.addColorStop(1,'#9fd8ff');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  clouds(.0,5,60,aT*.4);
+  txt('CHỌN SỐ NGƯỜI CHƠI',W/2,70,44,'#fff','center','#1c3f8a');
+  menuList(['1 người chơi','2 người chơi (chia đôi màn hình)'],mm,170,560);
+  drawBin(W/2-40,330,1,Math.floor(aT/6)%2+1,false,false,false,2);
+  if(mm===1)drawBin(W/2+40,330,1,Math.floor(aT/6)%2+1,false,false,false,2,'#ff5d8f');
+  panel(W/2-420,H-150,840,92);
+  if(mm===0){txt('Tay cầm hoặc bàn phím: ← → đi · Space nhảy · X chạy + phun lửa',W/2,H-118,20,'#fff','center',null);}
+  else{txt('Người 1: tay cầm số 1 hoặc phím mũi tên (↑ nhảy, Shift phải = lửa)',W/2,H-122,19,'#9fe8ff','center',null);
+       txt('Người 2: tay cầm số 2 hoặc phím W A D (W nhảy, G = lửa)',W/2,H-94,19,'#ffb3d1','center',null);}
+  txt('A chọn · B quay lại',W/2,H-30,18,'#fff','center');
 }
 function updSelect(){
   if(pressed.left&&sel>0)sel--;if(pressed.right&&sel<9)sel++;
   if(pressed.up&&sel>=5)sel-=5;if(pressed.down&&sel<5)sel+=5;
   if(pressed.jump||pressed.start){if(sel<save.unlocked)startLevel(sel+1);else SFX.bump();}
-  if(pressed.fire)state='title';
+  if(pressed.fire){state='mode';mm=twoP?1:0;}
 }
 function updPause(){
   pm=menuNav(3,pm);
@@ -559,6 +630,7 @@ function updEnding(){
 function tick(){
   aT++;poll();if(msgT>0)msgT--;
   if(state==='title')updTitle();
+  else if(state==='mode')updMode();
   else if(state==='select')updSelect();
   else if(state==='play')updatePlay();
   else if(state==='pause')updPause();
@@ -664,7 +736,7 @@ function drawTile(t,x,y,c,r,th){
 }
 
 /* ---------- Nhân vật ---------- */
-function drawBin(x,y,face,walk,air,fire,starOn,s){
+function drawBin(x,y,face,walk,air,fire,starOn,s,cap){
   s=s||1;ctx.save();ctx.translate(x,y);ctx.scale(face*s,s);
   if(starOn){ctx.fillStyle='hsla('+((aT*12)%360)+',100%,60%,.4)';circ(0,-16,27);}
   const l1=air?-4:(walk?(walk===1?-4:4):0),l2=-l1;
@@ -673,7 +745,7 @@ function drawBin(x,y,face,walk,air,fire,starOn,s){
   ctx.fillStyle=fire?'#ff6a1a':'#ff9f1c';rr(-10,-25,20,12,4);
   ctx.fillStyle='#ffd0a0';circ(10,(air?-28:-18)+(walk?(walk===1?2:-2):0),3.5);
   circ(0,-27,9);
-  ctx.fillStyle=fire?'#e8391d':'#12b5a6';ctx.beginPath();ctx.arc(0,-29,9.5,Math.PI,0);ctx.fill();rr(-1,-31,14,4,2);
+  ctx.fillStyle=fire?'#e8391d':(cap||'#12b5a6');ctx.beginPath();ctx.arc(0,-29,9.5,Math.PI,0);ctx.fill();rr(-1,-31,14,4,2);
   star(-1,-34,3.2,'#ffe066');
   ctx.fillStyle='#222';circ(4,-26,1.8);
   ctx.strokeStyle='#b5503a';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(4,-23,2.6,.2,2.4);ctx.stroke();
@@ -793,9 +865,13 @@ function drawWorld(){
   for(const f of efire){ctx.fillStyle='#ff7a1a';circ(f.x-cx+9,f.y+9,10);ctx.fillStyle='#ffe066';circ(f.x-cx+9,f.y+9,5.5);}
   for(const f of fireballs){ctx.fillStyle='#ff7a1a';circ(f.x-cx,f.y,6);ctx.fillStyle='#ffe066';circ(f.x-cx,f.y,3);}
   // người chơi
-  if(!(P.inv>0&&Math.floor(P.inv/4)%2&&!P.dead)){
-    const moving=Math.abs(P.vx)>.4&&P.onGround;
-    drawBin(Math.round(P.x-cx)+P.w/2,Math.round(P.y)+P.h,P.face,moving?(Math.floor(aT/5)%2+1):0,!P.onGround,P.fire,P.star>0,1);
+  for(const p of players){
+    if(p.inv>0&&Math.floor(p.inv/4)%2&&!p.dead)continue;
+    const moving=Math.abs(p.vx)>.4&&p.onGround;
+    drawBin(Math.round(p.x-cx)+p.w/2,Math.round(p.y)+p.h,p.face,moving?(Math.floor(aT/5)%2+1):0,!p.onGround,p.fire,p.star>0,1,p.cap);
+    if(players.length>1){const lx=Math.round(p.x-cx)+p.w/2,ly=Math.round(p.y)-16;
+      ctx.fillStyle=p.cap;ctx.beginPath();ctx.moveTo(lx-6,ly-8);ctx.lineTo(lx+6,ly-8);ctx.lineTo(lx,ly);ctx.fill();
+      txt(String(p.idx+1)+'P',lx,ly-16,14,'#fff','center');}
   }
   for(const p of parts){const a=Math.max(0,p.life/p.max);ctx.globalAlpha=a;
     if(p.col==='heart')heart(p.x-(p.col==='heart'?cx:0),p.y,p.size,'#ff5d8f');else{ctx.fillStyle=p.col;ctx.fillRect(p.x-cx-p.size/2,p.y-p.size/2,p.size,p.size);}ctx.globalAlpha=1;}
@@ -820,11 +896,38 @@ function drawHUD(){
   }
 }
 
+/* khung nhìn riêng của từng người khi chia đôi màn hình */
+function drawView(i){
+  const p=players[i];
+  P=p;camX=p.cam;W=VW2;
+  ctx.save();ctx.beginPath();ctx.rect(0,i*272,960,272);ctx.clip();
+  ctx.translate(0,i*272+272);ctx.scale(VS2,VS2);ctx.translate(0,-H);
+  drawWorld();
+  ctx.restore();
+  W=960;P=players[0];camX=players[0].cam;
+  // HUD riêng
+  const y0=i*272;
+  for(let k=0;k<5;k++)heart(26+k*22,y0+16,8,k<p.hearts?'#ff3b5c':'rgba(0,0,0,.35)');
+  txt((i+1)+'P',148,y0+22,18,p.cap,'left');
+  if(p.fire)txt('Lửa',190,y0+22,15,'#ffb36b','left');
+  if(p.star>0){ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(24,y0+36,80,7);ctx.fillStyle='hsl('+((aT*8)%360)+',100%,60%)';ctx.fillRect(24,y0+36,80*p.star/480,7);}
+  if(p.dead)txt('Sắp hồi sinh cạnh bạn...',480,y0+136,24,'#fff','center');
+  const b=L.boss;
+  if(b&&b.active&&!b.dead){for(let k=0;k<b.max;k++)heart(W/2-b.max*11+k*22+8,y0+16,8,k<b.hp?'#7CFC00':'rgba(0,0,0,.35)');txt('RỒNG',W/2-b.max*11-36,y0+22,14,'#fff','center');}
+  if(i===0){txt('Màn '+cur+'/10',W-24,y0+22,20,'#fff','right');txt('Xu: '+lvCoins,W-24,y0+46,18,'#ffe066','right');}
+}
+function drawHUD2(){
+  ctx.fillStyle='#111';ctx.fillRect(0,270,960,4);
+  if(msgT>0){const a=Math.min(1,msgT/20);ctx.globalAlpha=a;ctx.fillStyle='rgba(0,0,0,.7)';rr(W/2-300,252,600,40,14);txt(msgS,W/2,272,20,'#fff','center',null);ctx.globalAlpha=1;}
+  if(introT>0){ctx.globalAlpha=Math.min(1,introT/30);ctx.fillStyle='rgba(0,0,0,.45)';rr(W/2-260,224,520,96,16);txt('MÀN '+cur+' — '+L.th.name,W/2,256,30,'#ffe066','center');txt('Hai bé cùng đi nhé!',W/2,296,20,'#fff','center');ctx.globalAlpha=1;}
+}
+
 /* ---------- Màn hình menu ---------- */
 function panel(x,y,w,h){ctx.fillStyle='rgba(10,10,30,.78)';rr(x,y,w,h,22);ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=3;ctx.stroke();}
-function menuList(items,idx,y0){
+function menuList(items,idx,y0,bw){
+  bw=bw||380;
   items.forEach((s,i)=>{const y=y0+i*58,on=i===idx;
-    if(on){ctx.fillStyle='rgba(255,196,0,.9)';rr(W/2-190,y-24,380,48,16);}
+    if(on){ctx.fillStyle='rgba(255,196,0,.9)';rr(W/2-bw/2,y-24,bw,48,16);}
     txt(s,W/2,y,28,on?'#2b1d00':'#fff','center',on?null:undefined);});
 }
 function drawTitle(){
@@ -881,7 +984,9 @@ function drawEnding(){
   const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2a1a6e');g.addColorStop(1,'#ff9ecb');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   for(let i=0;i<50;i++){ctx.fillStyle='rgba(255,255,255,'+(.4+.5*Math.sin(aT/20+i))+')';circ((i*127)%W,(i*61)%300,1.5);}
   ctx.fillStyle='#58c443';ctx.fillRect(0,440,W,H);
-  drawBin(W/2-50,440,1,0,false,false,false,3);drawPrincess(W/2+50,440,2.6,true);
+  if(twoP){drawBin(W/2-120,440,1,0,false,false,false,3);drawBin(W/2-40,440,1,0,false,false,false,3,'#ff5d8f');}
+  else drawBin(W/2-50,440,1,0,false,false,false,3);
+  drawPrincess(W/2+(twoP?80:50),440,2.6,true);
   for(const p of parts){ctx.globalAlpha=Math.max(0,p.life/p.max);if(p.col==='heart')heart(p.x,p.y,p.size,'#ff5d8f');else{ctx.fillStyle=p.col;ctx.fillRect(p.x,p.y,p.size,p.size);}ctx.globalAlpha=1;}
   txt('BIN ĐÃ GIẢI CỨU CÔNG CHÚA!',W/2,80,48,'#fff','center','#8e2a6b');
   txt('Cảm ơn bé đã chơi — bé giỏi quá!',W/2,140,30,'#ffe066','center');
@@ -892,8 +997,10 @@ function render(){
   if(state==='title')drawTitle();
   else if(state==='select')drawSelect();
   else if(state==='ending')drawEnding();
+  else if(state==='mode')drawMode();
   else if(L){
-    drawWorld();drawHUD();
+    if(twoP){drawView(0);drawView(1);drawHUD2();}
+    else{drawWorld();drawHUD();}
     if(state==='pause')drawPause();
     if(state==='clear')drawClear();
   }

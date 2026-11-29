@@ -12,6 +12,19 @@ Một file `index.html` duy nhất, không cần cài gì — chạy trên trìn
 | Điều khiển TV (chỉ có mũi tên + OK) | ← → đi · ↑ nhảy · OK (Enter) tạm dừng / chọn |
 | Màn cảm ứng (điện thoại, máy tính bảng) | Nút ảo hiện ra khi chạm |
 
+### Chế độ 2 người (chia đôi màn hình)
+
+Ở màn hình chính chọn **2 người chơi**: TV chia thành hai nửa trên/dưới, mỗi bé một khung nhìn riêng (Bin mũ xanh = người 1, Bin mũ hồng = người 2).
+
+| | Người 1 | Người 2 |
+|---|---|---|
+| Tay cầm | tay cầm số 1 | tay cầm số 2 (nếu chỉ có 1 tay cầm thì người 2 dùng phím) |
+| Bàn phím | ← → đi · ↑ hoặc Space nhảy · Shift phải / `.` phun lửa | A D đi · W hoặc F nhảy · G / Shift trái phun lửa |
+
+- Không bao giờ hết mạng: bé nào hết tim thì được **hồi sinh ngay cạnh bạn mình**, cả hai không bao giờ phải chơi lại.
+- Xu, cột mốc, và việc về đích là của chung: một bé chạm cột cờ thì cả hai qua màn.
+- Màn boss: cổng chỉ đóng khi cả hai đã vào võ đài; cả hai cùng đánh Rồng. Ai cũng cứu được công chúa.
+
 Nếu máy chưa nhận tay cầm: bấm một nút bất kỳ trên tay cầm (trình duyệt chỉ thấy tay cầm sau khi có nút được bấm).
 
 ## Luật chơi cho bé
