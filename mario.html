@@ -269,11 +269,14 @@ function buildLevel(n){
   let c=startC+2,cpDone=false;const cpCol=startC+Math.floor((bodyEnd-startC)/2);
   while(c<bodyEnd-6){
     if(!cpDone&&c>=cpCol){Lv.cpX=c*T+T;cpDone=true;c+=6;continue;}
-    c+=segs[pick()](c);
-    const b=3+Math.floor(r()*3);
+    const nm=pick();c+=segs[nm](c);
+    const b=3+Math.floor(r()*3)+((nm==='pit'||nm==='float')?3:0);   // sau hố chừa 6–8 ô đất cho bé lấy đà
     if(r()<.3+d*.04)addEnemy(etype(),c+1,GR);
     c+=b;
   }
+  // đoạn cuối màn luôn bằng phẳng (không để hố lấn vào cột cờ / võ đài Rồng)
+  for(let k=bodyEnd-2;k<cols;k++){for(let rw=GR;rw<ROWS;rw++)set(k,rw,1);if(k>=bodyEnd+1)for(let rw=0;rw<GR;rw++)set(k,rw,0);}
+  Lv.ents=Lv.ents.filter(e=>e.x<(bodyEnd-2)*T);
   if(!cpDone)Lv.cpX=(startC+Math.floor((bodyEnd-startC)/2))*T;
   Lv.flagX=(bodyEnd+5)*T;
   for(let i=0;i<cols*ROWS;i++)if(tiles[i]===12)Lv.coinTotal++;
@@ -369,8 +372,30 @@ function resetToCheckpoint(){
   P.cam=clampCam(P.x+P.w/2-vw()*.42);if(P.idx===0)camX=P.cam;
   flash(players.length>1?'Hồi sinh cạnh bạn! Cố lên nào!':'Thử lại nào! Bin làm được mà!',140);
 }
+/* rơi hố 3 lần quanh cùng một chỗ → bong bóng đưa bé qua đoạn khó */
+function rescueSpot(fromCol){
+  let run=0,gaps=false;
+  for(let c=fromCol;c<L.cols;c++){
+    const flat=solidT(c,GR)&&tileAt(c,GR-1)!==11&&!solidT(c,GR-1)&&!solidT(c,GR-2);
+    if(!flat){run=0;gaps=true;continue;}
+    if(++run>=5&&gaps)return{x:(c-3)*T,y:GR*T-33};
+  }
+  return null;
+}
 function fellInPit(){
-  SFX.hurt();P.hearts--;
+  SFX.hurt();
+  const col=Math.floor(P.x/T);
+  if(P.failCol!==undefined&&Math.abs(col-P.failCol)<=10)P.failN++;else{P.failCol=col;P.failN=1;}
+  if(P.failN>=3){
+    const sp=rescueSpot(Math.max(0,col-1));
+    if(sp){
+      P.failCol=undefined;P.x=sp.x;P.y=sp.y;P.vx=0;P.vy=0;P.inv=180;P.hearts=3;
+      P.safe={x:sp.x,y:sp.y};P.cp={x:sp.x,y:sp.y};
+      P.cam=clampCam(P.x+P.w/2-vw()*.42);if(P.idx===0)camX=P.cam;
+      burst(P.x+11,P.y+16,'#bfefff',30,5);SFX.power();flash('Bong bóng thần đưa Bin qua đoạn khó!',170);return;
+    }
+  }
+  P.hearts--;
   if(P.hearts<=0)resetToCheckpoint();
   else{P.x=P.safe.x;P.y=P.safe.y;P.vx=0;P.vy=0;P.inv=140;}
 }
@@ -609,6 +634,7 @@ function drawMode(){
   txt('A chọn · B quay lại',W/2,H-30,18,'#fff','center');
 }
 function updSelect(){
+  if(pressed.select&&save.unlocked<10){save.unlocked=10;writeSave();SFX.power();}
   if(pressed.left&&sel>0)sel--;if(pressed.right&&sel<9)sel++;
   if(pressed.up&&sel>=5)sel-=5;if(pressed.down&&sel<5)sel+=5;
   if(pressed.jump||pressed.start){if(sel<save.unlocked)startLevel(sel+1);else SFX.bump();}
