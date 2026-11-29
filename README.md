@@ -1,7 +1,33 @@
+# Góc Game Của Bé
+
+Mở trang là thấy màn hình **chọn game** (◀ ▶ chọn, A / OK để chơi). Không cần cài gì — chạy trên trình duyệt.
+
+| File | Là gì |
+|---|---|
+| `index.html` | Màn hình chọn game |
+| `mario.html` | Bin Giải Cứu Công Chúa |
+| `dua-xe.html` | Đua Xe Siêu Tốc |
+
+Đổi game: trong game, về màn hình tiêu đề rồi bấm **X** (bàn phím: phím X), hoặc ở bước chọn số người chơi chọn **Đổi game khác**.
+
+# Đua Xe Siêu Tốc
+
+10 đường đua (đồng quê, rừng thông, sa mạc, biển, hoàng hôn, tuyết, thành phố đêm, núi lửa, xứ kẹo, chung kết), đua với xe máy, tổng cộng 8 xe. 1 người, hoặc 2 người chia đôi màn hình trên/dưới.
+
+- **Xe tự chạy**, bé chỉ cần lái. Không bao giờ thua: đụng xe, đụng cọc hay ra cỏ chỉ bị chậm lại, và về đích hạng mấy cũng được mở đường tiếp theo.
+- Bấm tăng tốc để dùng bình xanh (có sẵn 2, tối đa 3; nhặt thêm trên đường). Đang tăng tốc thì hất được xe khác và không bị cọc làm chậm.
+- Sao: hạng 1 được 3 sao, hạng 2–3 được 2 sao, còn lại 1 sao. 2 người: tính theo bé về trước; bé còn lại được chờ tối đa 25 giây.
+
+| | Lái | Tăng tốc | Phanh | Tạm dừng |
+|---|---|---|---|---|
+| Tay cầm | cần trái / D-pad | A, B, RB, RT | X, Y, LB, LT, ▼ | Start |
+| Bàn phím (1 người) | ← → hoặc A D | Space, Z, ↑ | ↓, X | Enter |
+| Bàn phím, người 1 (2 người) | ← → | ↑, Space | ↓ | Enter |
+| Bàn phím, người 2 (2 người) | A D | W, F | S | |
+
 # Bin Giải Cứu Công Chúa
 
 Game phiêu lưu 10 màn cho bé: Bin chạy, nhảy, đạp đầu quái vật, nhặt xu, đánh bại Rồng Lửa để giải cứu Công chúa.
-Một file `index.html` duy nhất, không cần cài gì — chạy trên trình duyệt.
 
 ## Chơi bằng gì
 
@@ -41,7 +67,7 @@ Tiến độ tự lưu trong trình duyệt của TV/máy đang chơi.
 
 ## Đưa lên GitHub để chơi ở nhà
 
-1. Tạo repo mới trên GitHub (ví dụ `bin-giai-cuu-cong-chua`), đẩy 3 file `index.html`, `README.md`, `.nojekyll` lên nhánh `main`.
+1. Tạo repo mới trên GitHub (ví dụ `bin-giai-cuu-cong-chua`), đẩy 5 file `index.html`, `mario.html`, `dua-xe.html`, `README.md`, `.nojekyll` lên nhánh `main`.
 2. Vào **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `(root)` → Save**.
 3. Chờ khoảng 1 phút, game chạy ở `https://<tên-github>.github.io/bin-giai-cuu-cong-chua/`.
 
