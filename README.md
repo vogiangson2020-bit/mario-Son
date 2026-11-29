@@ -7,8 +7,31 @@ Mở trang là thấy màn hình **chọn game** (◀ ▶ chọn, A / OK để c
 | `index.html` | Màn hình chọn game |
 | `mario.html` | Bin Giải Cứu Công Chúa |
 | `dua-xe.html` | Đua Xe Siêu Tốc |
+| `doi-khang.html` | Võ Đài Nhí (đối kháng) |
 
-Đổi game: trong game, về màn hình tiêu đề rồi bấm **X** (bàn phím: phím X), hoặc ở bước chọn số người chơi chọn **Đổi game khác**.
+Sau mỗi màn / đường đua / trận, bảng kết quả có mục **Về màn chọn game** (bấm ▼ để chọn); ở màn kết thúc cuối cùng thì bấm X (Võ Đài Nhí: B).
+
+Đổi game: trong game, về màn hình tiêu đề rồi bấm **X** (Võ Đài Nhí: bấm **B**), hoặc ở bước chọn số người chơi chọn **Đổi game khác**.
+
+# Võ Đài Nhí
+
+Game đối kháng hoạt hình (không máu me), đấu 3 hiệp, mỗi hiệp 60 giây, ai thắng 2 hiệp trước là thắng.
+
+- **1 người**: Thử thách 10 trận, trận cuối gặp Rồng Chúa. **2 người**: đấu với nhau trên cùng một màn hình.
+- 6 võ sĩ: Bin Karate, Na Nhanh Nhẹn, Gấu Bự, Mèo Ninja, Rô-bốt Tí, Khỉ Lí Lắc.
+- Đánh trúng hoặc bị đánh thì đầy thanh năng lượng: từ nửa thanh tung được **chiêu**, đầy thanh là **siêu chiêu**.
+- Thua không mất gì, đấu lại ngay. Thua cùng một trận từ 2 lần trở lên thì đối thủ yếu dần, nên bé không bị kẹt.
+- Phụ huynh: ở bản đồ 10 trận bấm **U** hoặc nút **SELECT / BACK** để mở tất cả.
+
+| | Đi / nhảy / ngồi | Đấm | Đá | Chiêu | Đỡ | Tạm dừng |
+|---|---|---|---|---|---|---|
+| Tay cầm | cần trái / D-pad | X | A | B hoặc Y | LB, RB, LT, RT, hoặc giữ hướng lùi | Start |
+| Bàn phím (1 người) | mũi tên hoặc W A S D | J, Z | K, X, Space | L, C | I, V, Shift | Enter |
+| Bàn phím người 1 (2 người) | mũi tên | `,` | `.` | `/` | Shift phải | Enter |
+| Bàn phím người 2 (2 người) | W A S D | F | G | H | Shift trái | |
+
+Đòn thêm: ▼ + đá = quét chân (làm ngã) · ▼ + đấm = đấm thấp · đấm/đá khi đang nhảy = đòn trên không.
+Trong menu: **A** chọn, **B** quay lại; ở màn tiêu đề bấm **B** để về màn chọn game.
 
 # Đua Xe Siêu Tốc
 
@@ -61,13 +84,14 @@ Nếu máy chưa nhận tay cầm: bấm một nút bất kỳ trên tay cầm (
 - Đội đầu vào khối `?` để lấy: trái tim · hoa lửa (bấm X để phun) · ngôi sao (bất tử 8 giây).
 - Mỗi màn có 1–3 sao tùy số xu nhặt được.
 - Màn 5 gặp Rồng con, màn 10 gặp Rồng Lửa — nhảy lên đầu nó vài lần là thắng.
-- Phụ huynh: ở màn hình chọn màn bấm phím **U** để mở khóa tất cả các màn.
+- **Bong bóng cứu hộ**: rơi hố 3 lần quanh cùng một chỗ thì bong bóng đưa bé qua đoạn khó (đầy lại 3 tim), nên không đoạn nào làm bé kẹt vì hố.
+- Phụ huynh: ở màn hình chọn màn bấm phím **U**, hoặc nút **SELECT / BACK** trên tay cầm, để mở khóa tất cả các màn.
 
 Tiến độ tự lưu trong trình duyệt của TV/máy đang chơi.
 
 ## Đưa lên GitHub để chơi ở nhà
 
-1. Tạo repo mới trên GitHub (ví dụ `bin-giai-cuu-cong-chua`), đẩy 5 file `index.html`, `mario.html`, `dua-xe.html`, `README.md`, `.nojekyll` lên nhánh `main`.
+1. Tạo repo mới trên GitHub (ví dụ `bin-giai-cuu-cong-chua`), đẩy 6 file `index.html`, `mario.html`, `dua-xe.html`, `doi-khang.html`, `README.md`, `.nojekyll` lên nhánh `main`.
 2. Vào **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `(root)` → Save**.
 3. Chờ khoảng 1 phút, game chạy ở `https://<tên-github>.github.io/bin-giai-cuu-cong-chua/`.
 

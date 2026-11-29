@@ -23,7 +23,8 @@ addEventListener('resize',fit);fit();
 
 const GAMES=[
   {url:'mario.html',name:'Bin Giải Cứu Công Chúa',info:'Chạy nhảy 10 màn · 1–2 người',col:'#ff9f1c',art:artHero},
-  {url:'dua-xe.html',name:'Đua Xe Siêu Tốc',info:'10 đường đua · 1–2 người',col:'#e8394f',art:artRace}
+  {url:'dua-xe.html',name:'Đua Xe Siêu Tốc',info:'10 đường đua · 1–2 người',col:'#e8394f',art:artRace},
+  {url:'doi-khang.html',name:'Võ Đài Nhí',info:'Đấu võ 10 trận · 1–2 người',col:'#8e44ad',art:artFight}
 ];
 const LAST='goc-game-chon';
 let sel=0,aT=0,padCount=0,armed=false,leaving=false;
@@ -57,8 +58,8 @@ function open(i){
 }
 addEventListener('pageshow',()=>{leaving=false;armed=false;aT=0;});
 
-const CW=390,CH=320,CY=140;
-function cardX(i){return W/2-CW-20+i*(CW+40);}
+const CW=290,CH=320,CY=140,GAP=26;
+function cardX(i){return (W-GAMES.length*CW-(GAMES.length-1)*GAP)/2+i*(CW+GAP);}
 cv.addEventListener('pointerdown',e=>{
   const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
   GAMES.forEach((g,i)=>{if(x>=cardX(i)&&x<=cardX(i)+CW&&y>=CY&&y<=CY+CH)open(i);});
@@ -100,6 +101,19 @@ function artRace(w,h){
   ctx.fillStyle='#ffd23f';rr(cx-60,by-44,22,12,4);rr(cx+38,by-44,22,12,4);
   ctx.fillStyle='#fff';ctx.fillRect(cx-30,by-34,60,14);txt('BIN',cx,by-27,13,'#222');
 }
+function artFight(w,h){
+  const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'#2a0f4e');g.addColorStop(1,'#c0396a');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#6c6c82';ctx.fillRect(0,h-34,w,34);ctx.fillStyle='#4c4c60';ctx.fillRect(0,h-34,w,7);
+  const fighter=(x,dir,top,pants,band)=>{
+    ctx.save();ctx.translate(x,h-30);ctx.scale(dir,1);ctx.lineCap='round';ctx.lineJoin='round';
+    const limb=(pts,wd,col)=>{ctx.strokeStyle=col;ctx.lineWidth=wd;ctx.beginPath();ctx.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)ctx.lineTo(pts[i],pts[i+1]);ctx.stroke();};
+    limb([-4,-52,-24,-26,-30,-4],17,pants);limb([6,-52,28,-30,30,-4],17,pants);limb([0,-52,6,-90],30,top);
+    limb([8,-88,26,-70,52,-92],13,top);ctx.fillStyle='#ffd0a0';circ(54,-92,10);circ(10,-114,19);
+    ctx.fillStyle=band;ctx.fillRect(-9,-128,38,7);ctx.fillStyle='#222';circ(19,-114,2.6);ctx.restore();};
+  fighter(54,1,'#f4f4f4','#e6e6ee','#e8394f');fighter(w-54,-1,'#ff7ab0','#7a4fd0','#ffe066');
+  poly('#ffe066',[w/2,36,w/2+12,62,w/2+40,54,w/2+22,78,w/2+44,98,w/2+14,96,w/2+8,124,w/2-8,98,w/2-38,108,w/2-22,82,w/2-44,62,w/2-14,64]);
+  txt('VS',w/2,81,34,'#c0392b','#fff');
+}
 function draw(){
   const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#3a1c8f');g.addColorStop(1,'#2b8fd6');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   for(let i=0;i<60;i++){ctx.fillStyle='rgba(255,255,255,'+(.35+.45*Math.sin(aT/25+i))+')';circ((i*167)%W,(i*71)%H,1+i%3*.6);}
@@ -109,8 +123,8 @@ function draw(){
     if(on){ctx.fillStyle='rgba(255,224,102,'+(.75+.25*Math.sin(aT/8))+')';rr(x-9,y-9,CW+18,CH+18,30);}
     ctx.fillStyle=on?'#ffffff':'#c9d4ee';rr(x,y,CW,CH,24);
     ctx.save();ctx.beginPath();ctx.rect(x+16,y+16,CW-32,200);ctx.clip();ctx.translate(x+16,y+16);gm.art(CW-32,200);ctx.restore();
-    txt(gm.name,x+CW/2,y+252,27,gm.col,'#241448');
-    txt(gm.info,x+CW/2,y+290,19,'#3a3a5a');
+    txt(gm.name,x+CW/2,y+252,gm.name.length>18?20:25,gm.col,'#241448');
+    txt(gm.info,x+CW/2,y+290,17,'#3a3a5a');
   });
   txt('◀ ▶ chọn game · A / OK để chơi',W/2,H-52,24,'#fff','#1c1c50');
   txt(padCount>0?'Tay cầm: đã kết nối ('+padCount+')':'Chưa thấy tay cầm — hãy bấm một nút trên tay cầm',W/2,H-20,17,padCount>0?'#9dff7a':'#ffd0a0','#1c1c50');
