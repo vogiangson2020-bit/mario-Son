@@ -188,19 +188,30 @@ function ngheChat() {
   const r = new SR();
   r.lang = 'en-US'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
   let xongPhien = false, cuoi = '', imLang = null;
+  // nhật ký sự kiện micro (ms từ lúc bật) — hiện ra khi không nghe được, để chụp màn hình gửi lại (02/12: Android Chrome 158 kết thúc im lặng)
+  const t0 = Date.now(), nk = [];
+  const ghi = s => nk.push(s + ' ' + (Date.now() - t0));
+  ['start', 'audiostart', 'soundstart', 'speechstart', 'speechend', 'soundend', 'audioend', 'nomatch'].forEach(ev => { r['on' + ev] = () => ghi(ev); });
   const donDep = () => { xongPhien = true; clearTimeout(imLang); clearTimeout(hetGio); c.huyNghe = c.xongNghe = null; };
   const gui = () => {
     if (xongPhien) return; donDep();
     try { r.stop(); } catch (e) { }
     c.nghe = false; c.tamNghe = '';
     if (cuoi.trim()) beNoi(cuoi);
-    else { c.loi = c.micBat ? 'Robo chưa nghe rõ — bấm 🎤 rồi nói to, gần máy hơn nhé.' : 'Micro chưa thu được tiếng — kiểm tra quyền micro của trình duyệt.'; ve(); }
+    else {
+      const nhanh = Date.now() - t0 < 2500;
+      c.loi = c.micBat ? 'Robo chưa nghe rõ — bấm 🎤 rồi nói to, gần máy hơn nhé.' :
+        nhanh ? 'Điện thoại tắt nghe ngay khi vừa bật — thường do thiếu/tắt dịch vụ nhận giọng nói của Google. Tạm thời: chạm ô gõ chữ bên dưới rồi bấm nút 🎤 trên BÀN PHÍM để nói.' :
+        'Micro chưa thu được tiếng — kiểm tra quyền micro của trình duyệt.';
+      c.nhatKy = nk.join(' · '); ve();
+    }
   };
   const hetGio = setTimeout(gui, 12000);
   c.huyNghe = () => { if (xongPhien) return; donDep(); try { r.abort(); } catch (e) { } c.nghe = false; c.tamNghe = ''; };
   c.xongNghe = gui;
-  r.onaudiostart = () => { c.micBat = true; capNhatNghe(); };
+  r.onaudiostart = () => { ghi('audiostart'); c.micBat = true; capNhatNghe(); };
   r.onresult = e => {
+    ghi('result');
     let s = '';
     for (let k = 0; k < e.results.length; k++) s += e.results[k][0].transcript;
     cuoi = s; c.tamNghe = s; capNhatNghe();
@@ -208,15 +219,17 @@ function ngheChat() {
     imLang = setTimeout(gui, e.results[e.results.length - 1].isFinal ? 300 : 1800);
   };
   r.onerror = e => {
+    ghi('error:' + e.error);
     if (xongPhien) return;
     if (e.error === 'no-speech' || e.error === 'aborted') { gui(); return; }
+    c.nhatKy = nk.join(' · ');
     donDep(); c.nghe = false; c.tamNghe = '';
     c.loi = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Trình duyệt chưa cho dùng micro (bấm ổ khoá cạnh địa chỉ trang → cho phép Micro). Có thể gõ chữ ở ô dưới.' :
       e.error === 'network' ? 'Mất mạng nên không nhận được giọng nói.' : e.error === 'audio-capture' ? 'Không tìm thấy micro.' : 'Micro lỗi (' + e.error + ').';
     ve();
   };
-  r.onend = () => gui();
-  c.nghe = true; c.tamNghe = ''; c.micBat = false; c.loi = ''; ve();
+  r.onend = () => { ghi('end'); gui(); };
+  c.nghe = true; c.tamNghe = ''; c.micBat = false; c.loi = ''; c.nhatKy = ''; ve();
   try { r.start(); } catch (e) { donDep(); c.nghe = false; c.loi = 'Không mở được micro: ' + e.message; ve(); }
 }
 function capNhatNghe() {
@@ -290,6 +303,7 @@ function veChat() {
     (c.nghe ? '<div class="dang-nghe" id="dangNghe"></div>' : '') +
     (c.goiY && !c.cho && !c.nghe ? '<div class="goi-y">💡 ' + esc(c.goiY) + '</div>' : '') +
     (c.loi ? '<div class="loi">' + esc(c.loi) + '</div>' : '') +
+    (c.loi && c.nhatKy ? '<div class="nho">Nhật ký micro: ' + esc(c.nhatKy) + ' · ' + esc((navigator.userAgent.match(/(Android [\d.]+|iPhone OS [\d_]+|Windows NT [\d.]+)/) || [''])[0]) + '</div>' : '') +
     '<div class="hang">' +
     (SR ? (c.nghe ? '<button class="xanh mic" data-l="xong-noi" id="nutChinh">✓ Xong</button>'
       : '<button class="mic" data-l="noi" id="nutChinh"' + (c.cho ? ' disabled' : '') + '>🎤 Bấm để nói</button>') : '') +
