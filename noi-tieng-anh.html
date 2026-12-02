@@ -68,7 +68,8 @@ details{color:#cfc7ff;margin-top:16px;font-size:14px} details input{width:min(36
 <div id="app"></div>
 <script>
 'use strict';
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+// Nghe = tự ghi âm (getUserMedia) rồi gửi Gemini — KHÔNG dùng Web Speech (02/12: Android Chrome 158 treo ngay sau "start").
+const CO_MIC = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext));
 const KHOA = 'robo-be';
 const ROBO_URL_MAC_DINH = 'https://robokid.son-vo.workers.dev'; // Worker "robokid" (Sơn tạo 02/12/2026); ô "Địa chỉ máy chủ Robo" ghi đè được
 const MAU_BE = ['#ff8a3d', '#2bb673', '#2f7ff0', '#e5487f'];
@@ -130,30 +131,33 @@ if (window.speechSynthesis) { chonGiong(); speechSynthesis.onvoiceschanged = cho
 /* ---------- trò chuyện ---------- */
 function moChat(i) {
   const b = ds[i];
-  chat = { i, be: { ten: b.ten.trim(), tuoi: +b.tuoi || 8 }, lich: [], goiY: '', cho: false, nghe: false, tamNghe: '', micBat: false,
+  chat = { i, be: { ten: b.ten.trim(), tuoi: +b.tuoi || 8 }, lich: [], goiY: '', cho: false, nghe: false, mucAm: 0, daNoi: false, micBat: false,
     dangNoi: false, tuNghe: chat ? chat.tuNghe : true, loi: '', huyNghe: null, xongNghe: null };
   man = 'chat'; ve();
   hoiRobo(null);
 }
-async function hoiRobo(cauBe) {
+async function hoiRobo(cauBe, amThanh) {
   if (!roboUrl) { chat.loi = 'Chưa có địa chỉ máy chủ Robo (mục Cài đặt ở màn chọn bé).'; ve(); return; }
-  const c = chat;
-  const lichTruoc = (cauBe === null ? c.lich : c.lich.slice(0, -1)).slice(-16).map(m => ({ ai: m.ai, noi: m.noi }));
+  const c = chat, luotBe = cauBe !== null || !!amThanh;
+  const lichTruoc = (luotBe ? c.lich.slice(0, -1) : c.lich).slice(-16).map(m => ({ ai: m.ai, noi: m.noi }));
+  const cuoi = luotBe ? c.lich[c.lich.length - 1] : null;
   c.cho = true; c.loi = ''; ve();
   try {
     const r = await fetch(roboUrl, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ten: c.be.ten, tuoi: c.be.tuoi, lich_su: lichTruoc, cau_be: cauBe }) });
+      body: JSON.stringify({ ten: c.be.ten, tuoi: c.be.tuoi, lich_su: lichTruoc, cau_be: amThanh ? null : cauBe,
+        am_thanh: amThanh ? { mime: 'audio/wav', b64: amThanh } : undefined }) });
     let d = null; try { d = await r.json(); } catch (e) { }
     if (!d) throw new Error('máy chủ trả ' + r.status);
     if (d.loi) throw new Error(d.loi);
     if (chat !== c || man !== 'chat') return;
-    const cuoi = c.lich[c.lich.length - 1];
-    if (cauBe !== null && cuoi && cuoi.ai === 'be' && d.sua && d.sua.trim().toLowerCase() !== cauBe.trim().toLowerCase()) cuoi.sua = d.sua;
+    if (amThanh && cuoi) cuoi.noi = (d.nghe || '').trim() || '🎤 (Robo chưa nghe rõ)';
+    if (cuoi && d.sua && d.sua.trim().toLowerCase() !== cuoi.noi.trim().toLowerCase()) cuoi.sua = d.sua;
     c.lich.push({ ai: 'robot', noi: d.noi });
     c.goiY = d.goi_y || ''; c.cho = false; ve();
     roboNoi(d.noi);
   } catch (e) {
     if (chat !== c || man !== 'chat') return;
+    if (amThanh && cuoi) cuoi.noi = '🎤 (chưa gửi được)';
     c.cho = false; c.loi = 'Robo chưa trả lời được: ' + e.message; ve();
   }
 }
@@ -164,7 +168,7 @@ function roboNoi(text) {
     if (daXong) return; daXong = true; clearTimeout(du);
     if (chat !== c || man !== 'chat') return;
     c.dangNoi = false; ve();
-    if (c.tuNghe && SR) setTimeout(() => { if (chat === c && !c.nghe && !c.cho) ngheChat(); }, 300);
+    if (c.tuNghe && CO_MIC) setTimeout(() => { if (chat === c && !c.nghe && !c.cho) ngheChat(); }, 300);
   };
   // một số điện thoại không bắn onend ⇒ hẹn giờ dự phòng theo độ dài câu
   const du = setTimeout(xong, 1500 + text.split(/\s+/).length * 520);
@@ -178,63 +182,89 @@ function roboNoi(text) {
   c.dangNoi = true; ve();
   speechSynthesis.speak(u);
 }
-/* Nghe: interimResults để thấy chữ ngay khi bé nói; KHÔNG chờ trình duyệt báo "xong" (02/12: trên máy thật kẹt mãi "Đang nghe…").
-   Gửi khi: có kết quả cuối (sau 0,3 giây) · bé ngừng nói 1,8 giây · bé bấm "✓ Xong" · trình duyệt tự kết thúc · quá 12 giây. */
-function ngheChat() {
+/* Nghe = TỰ GHI ÂM: getUserMedia → PCM → WAV 16 kHz mono → máy chủ → Gemini vừa nghe vừa trả lời (một lượt).
+   02/12: Web Speech trên Android Chrome 158 của bé treo ngay sau "start" (nhật ký: "start 18", không sự kiện nào) ⇒ bỏ hẳn Web Speech.
+   Dừng khi: đã nói rồi im 1,5 giây (gửi) · bấm "✓ Xong" (gửi) · 15 giây (gửi) · 8 giây không nghe tiếng nào (KHÔNG gửi). */
+async function ngheChat() {
   const c = chat;
-  if (!SR || !c || c.nghe || c.cho || man !== 'chat') return;
+  if (!CO_MIC || !c || c.nghe || c.cho || man !== 'chat') return;
   if (window.speechSynthesis) speechSynthesis.cancel();
   if (c.huyNghe) c.huyNghe();
-  const r = new SR();
-  r.lang = 'en-US'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-  let xongPhien = false, cuoi = '', imLang = null;
-  // nhật ký sự kiện micro (ms từ lúc bật) — hiện ra khi không nghe được, để chụp màn hình gửi lại (02/12: Android Chrome 158 kết thúc im lặng)
-  const t0 = Date.now(), nk = [];
-  const ghi = s => nk.push(s + ' ' + (Date.now() - t0));
-  ['start', 'audiostart', 'soundstart', 'speechstart', 'speechend', 'soundend', 'audioend', 'nomatch'].forEach(ev => { r['on' + ev] = () => ghi(ev); });
-  const donDep = () => { xongPhien = true; clearTimeout(imLang); clearTimeout(hetGio); c.huyNghe = c.xongNghe = null; };
-  const gui = () => {
-    if (xongPhien) return; donDep();
-    try { r.stop(); } catch (e) { }
-    c.nghe = false; c.tamNghe = '';
-    if (cuoi.trim()) beNoi(cuoi);
-    else {
-      const nhanh = Date.now() - t0 < 2500;
-      c.loi = c.micBat ? 'Robo chưa nghe rõ — bấm 🎤 rồi nói to, gần máy hơn nhé.' :
-        nhanh ? 'Điện thoại tắt nghe ngay khi vừa bật — thường do thiếu/tắt dịch vụ nhận giọng nói của Google. Tạm thời: chạm ô gõ chữ bên dưới rồi bấm nút 🎤 trên BÀN PHÍM để nói.' :
-        'Micro chưa thu được tiếng — kiểm tra quyền micro của trình duyệt.';
-      c.nhatKy = nk.join(' · '); ve();
-    }
+  c.nghe = true; c.mucAm = 0; c.daNoi = false; c.micBat = false; c.loi = ''; c.nhatKy = ''; ve();
+  const t0 = Date.now();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) {
+    c.nghe = false;
+    c.loi = e.name === 'NotAllowedError' ? 'Trình duyệt chưa cho dùng micro (bấm ổ khoá cạnh địa chỉ trang → cho phép Micro). Có thể gõ chữ ở ô dưới.' :
+      e.name === 'NotFoundError' ? 'Không tìm thấy micro.' : e.name === 'NotReadableError' ? 'Micro đang bị ứng dụng khác dùng.' : 'Không mở được micro (' + e.name + ').';
+    c.nhatKy = 'getUserMedia ' + e.name + ' ' + (Date.now() - t0); ve(); return;
+  }
+  if (chat !== c || !c.nghe) { stream.getTracks().forEach(t => t.stop()); return; }
+  const AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), sr = ac.sampleRate;
+  try { await ac.resume(); } catch (e) { }
+  const src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1);
+  const khuc = []; let tong = 0, lanCoTieng = 0, dinh = 0, xongPhien = false;
+  const tat = () => { try { proc.disconnect(); src.disconnect(); } catch (e) { } stream.getTracks().forEach(t => t.stop()); try { ac.close(); } catch (e) { } };
+  const ketThuc = gui => {
+    if (xongPhien) return; xongPhien = true; clearTimeout(du); tat();
+    c.huyNghe = c.xongNghe = null; c.nghe = false;
+    const nk = 'ghi ' + (Date.now() - t0) + ' ms · ' + Math.round(tong / sr * 10) / 10 + ' s âm · mức cao nhất ' + dinh.toFixed(3) + ' · ' + sr + ' Hz';
+    if (!gui || !tong) { c.loi = !tong ? 'Micro không gửi âm thanh nào về — thử tắt mở lại trang.' : 'Robo chưa nghe thấy bé nói — bấm 🎤 rồi nói to, gần máy hơn nhé.'; c.nhatKy = nk; ve(); return; }
+    beNoiAm(taoWav(khuc, sr));
   };
-  const hetGio = setTimeout(gui, 12000);
-  c.huyNghe = () => { if (xongPhien) return; donDep(); try { r.abort(); } catch (e) { } c.nghe = false; c.tamNghe = ''; };
-  c.xongNghe = gui;
-  r.onaudiostart = () => { ghi('audiostart'); c.micBat = true; capNhatNghe(); };
-  r.onresult = e => {
-    ghi('result');
-    let s = '';
-    for (let k = 0; k < e.results.length; k++) s += e.results[k][0].transcript;
-    cuoi = s; c.tamNghe = s; capNhatNghe();
-    clearTimeout(imLang);
-    imLang = setTimeout(gui, e.results[e.results.length - 1].isFinal ? 300 : 1800);
-  };
-  r.onerror = e => {
-    ghi('error:' + e.error);
+  proc.onaudioprocess = e => {
     if (xongPhien) return;
-    if (e.error === 'no-speech' || e.error === 'aborted') { gui(); return; }
-    c.nhatKy = nk.join(' · ');
-    donDep(); c.nghe = false; c.tamNghe = '';
-    c.loi = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Trình duyệt chưa cho dùng micro (bấm ổ khoá cạnh địa chỉ trang → cho phép Micro). Có thể gõ chữ ở ô dưới.' :
-      e.error === 'network' ? 'Mất mạng nên không nhận được giọng nói.' : e.error === 'audio-capture' ? 'Không tìm thấy micro.' : 'Micro lỗi (' + e.error + ').';
-    ve();
+    const d = e.inputBuffer.getChannelData(0), now = Date.now();
+    khuc.push(new Float32Array(d)); tong += d.length;
+    let s = 0; for (let k = 0; k < d.length; k++) s += d[k] * d[k];
+    const rms = Math.sqrt(s / d.length);
+    if (rms > dinh) dinh = rms;
+    c.micBat = true; c.mucAm = rms;
+    if (rms > 0.02) { c.daNoi = true; lanCoTieng = now; }
+    capNhatNghe();
+    if (c.daNoi && now - lanCoTieng > 1500) ketThuc(true);
+    else if (!c.daNoi && now - t0 > 8000) ketThuc(false);
+    else if (now - t0 > 15000) ketThuc(true);
   };
-  r.onend = () => { ghi('end'); gui(); };
-  c.nghe = true; c.tamNghe = ''; c.micBat = false; c.loi = ''; c.nhatKy = ''; ve();
-  try { r.start(); } catch (e) { donDep(); c.nghe = false; c.loi = 'Không mở được micro: ' + e.message; ve(); }
+  const du = setTimeout(() => ketThuc(c.daNoi), 16000); // không có khung âm thanh nào (AudioContext treo) ⇒ vẫn kết thúc
+  src.connect(proc); proc.connect(ac.destination);
+  c.huyNghe = () => { if (xongPhien) return; xongPhien = true; clearTimeout(du); tat(); c.nghe = false; c.huyNghe = c.xongNghe = null; };
+  c.xongNghe = () => ketThuc(true);
+  capNhatNghe();
+}
+// Float32 nhiều khung ⇒ WAV PCM 16-bit mono 16 kHz (hạ mẫu bằng trung bình) ⇒ base64. 15 giây ≈ 480 KB ⇒ base64 ≈ 640 KB.
+function taoWav(khuc, sr) {
+  const n = khuc.reduce((a, k) => a + k.length, 0), all = new Float32Array(n);
+  let o = 0; for (const k of khuc) { all.set(k, o); o += k.length; }
+  const tl = sr / 16000, m = Math.floor(n / tl), pcm = new Int16Array(m);
+  for (let i = 0; i < m; i++) {
+    const a = Math.floor(i * tl), b = Math.min(n, Math.floor((i + 1) * tl));
+    let s = 0; for (let k = a; k < b; k++) s += all[k];
+    const v = Math.max(-1, Math.min(1, s / Math.max(1, b - a)));
+    pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+  }
+  const buf = new ArrayBuffer(44 + pcm.length * 2), dv = new DataView(buf);
+  const w = (p, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(p + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); dv.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 16000, true);
+  dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, pcm.length * 2, true);
+  new Int16Array(buf, 44).set(pcm);
+  const u8 = new Uint8Array(buf); let bin = '';
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
 function capNhatNghe() {
   const o = document.getElementById('dangNghe');
-  if (o && chat) o.textContent = chat.tamNghe ? '🗣️ ' + chat.tamNghe : chat.micBat ? '🎙️ Micro đã bật — nói đi nào!' : '⏳ Đang mở micro…';
+  if (!o || !chat) return;
+  if (!chat.micBat) { o.textContent = '⏳ Đang mở micro…'; return; }
+  const lv = Math.min(10, Math.round(chat.mucAm / 0.012));
+  o.textContent = '🎙️ ' + '▮'.repeat(lv) + '▯'.repeat(10 - lv) + (chat.daNoi ? '  Robo đang nghe…' : '  Nói đi nào!');
+}
+function beNoiAm(b64) {
+  if (!chat || chat.cho) return;
+  chat.lich.push({ ai: 'be', noi: '🎤 …' }); chat.goiY = '';
+  hoiRobo(null, b64);
 }
 function beNoi(text) {
   text = String(text || '').trim().slice(0, 300);
@@ -273,7 +303,7 @@ function veChon() {
       '<button class="xam sua-be" data-l="sua" data-i="' + i + '" title="Sửa tên, tuổi, ảnh">✏️</button></div>' :
       '<div class="be" tabindex="0" data-l="sua" data-i="' + i + '" style="opacity:.75"><div class="anh chu" style="background:#c9c2ea">＋</div><div class="ten">Thêm bé</div></div>').join('') + '</div>' +
     (thongBao ? '<p class="loi" style="background:#fff;border-radius:10px;padding:6px">' + esc(thongBao) + '</p>' : '') +
-    (SR ? '' : '<p class="loi" style="background:#fff;border-radius:10px;padding:6px">Trình duyệt này không nghe được giọng nói — dùng Chrome hoặc Edge. Vẫn có thể gõ chữ.</p>') +
+    (CO_MIC ? '' : '<p class="loi" style="background:#fff;border-radius:10px;padding:6px">Trình duyệt này không ghi âm được — vẫn có thể gõ chữ.</p>') +
     '<details><summary>⚙️ Cài đặt</summary><p>Địa chỉ máy chủ Robo:<br><input id="roboUrl" type="url" value="' + esc(roboUrl) + '"></p>' +
     '<p>Giọng bé được trình duyệt gửi lên máy chủ nhận giọng (Google / Microsoft); câu chữ gửi tới Gemini gói miễn phí. Nhắc bé không kể tên trường, địa chỉ, số điện thoại.</p>' +
     '<p><a href="index.html" style="color:#ffd84d">← Về màn chọn game</a></p></details>';
@@ -305,7 +335,7 @@ function veChat() {
     (c.loi ? '<div class="loi">' + esc(c.loi) + '</div>' : '') +
     (c.loi && c.nhatKy ? '<div class="nho">Nhật ký micro: ' + esc(c.nhatKy) + ' · ' + esc((navigator.userAgent.match(/(Android [\d.]+|iPhone OS [\d_]+|Windows NT [\d.]+)/) || [''])[0]) + '</div>' : '') +
     '<div class="hang">' +
-    (SR ? (c.nghe ? '<button class="xanh mic" data-l="xong-noi" id="nutChinh">✓ Xong</button>'
+    (CO_MIC ? (c.nghe ? '<button class="xanh mic" data-l="xong-noi" id="nutChinh">✓ Xong</button>'
       : '<button class="mic" data-l="noi" id="nutChinh"' + (c.cho ? ' disabled' : '') + '>🎤 Bấm để nói</button>') : '') +
     (c.lich.length && !c.nghe ? '<button class="xam" data-l="nghe-lai">🔊 Nghe lại</button>' : '') + '</div>' +
     '<div class="go"><input id="oGo" placeholder="Hoặc gõ câu tiếng Anh rồi Enter…" maxlength="300"><button class="xam" data-l="gui">Gửi</button></div>' +
