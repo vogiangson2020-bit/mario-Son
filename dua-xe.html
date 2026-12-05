@@ -55,11 +55,14 @@ const FX=(()=>{
   const cfg={q:'auto',shake:1};
   try{Object.assign(cfg,JSON.parse(localStorage.getItem('bin-hieu-ung')||'{}'));}catch(e){}
   const HALF=16,COL=['#ffd23f','#ff5d8f','#4cc9f0','#7CFC00','#ff9f1c','#b57bff'];
-  let slow=false,sum=0,cnt=0,lastKey=null,tr=99,snap=null,praises=[],conf=[],mem={},clock=0;
+  let slow=false,half=false,ve=true,sum=0,cnt=0,lastKey=null,tr=99,snap=null,praises=[],conf=[],mem={},clock=0;
   const lite=()=>cfg.q==='lite'||(cfg.q==='auto'&&slow);
   const n=k=>lite()?Math.ceil(k*.4):k;
-  /* chế độ tự động: máy vẽ chậm (dưới ~37 hình/giây) thì chuyển sang tiết kiệm */
-  function frame(dt){if(slow||dt<=0||dt>=100)return;sum+=dt;if(++cnt>=150){if(sum/cnt>27)slow=true;sum=cnt=0;}}
+  /* chế độ tự động: máy vẽ chậm (dưới ~37 hình/giây) thì chuyển sang tiết kiệm.
+     Đã tiết kiệm mà VẪN chậm (TV nóng lên sau một lúc chơi) ⇒ bậc 2: chỉ vẽ 1 khung mỗi 2 nhịp màn hình (đều 30 hình/giây,
+     hết cảnh lúc nhanh lúc khựng); luật chơi vẫn 60 nhịp/giây. Vòng lặp hỏi FX.bo() để bỏ vẽ. "Đầy đủ" thì không bao giờ hạ. */
+  function frame(dt){ve=half?!ve:true;if(half||cfg.q==='full'||dt<=0||dt>=100)return;sum+=dt;if(++cnt>=150){if(sum/cnt>27){if(lite())half=true;slow=true;}sum=cnt=0;}}
+  const bo=()=>!ve;
   const back=x=>1+2.9*Math.pow(x-1,3)+1.9*Math.pow(x-1,2);
   function star(c,x,y,r,col,rot){c.fillStyle=col;c.beginPath();for(let i=0;i<10;i++){const a=(rot||0)-Math.PI/2+i*Math.PI/5,k=i%2?r*.45:r;c.lineTo(x+Math.cos(a)*k,y+Math.sin(a)*k);}c.closePath();c.fill();}
   /* chữ khen nảy ra */
@@ -104,7 +107,7 @@ const FX=(()=>{
   const count=(v,t)=>Math.round(v*Math.max(0,Math.min(1,(t-20)/50)));
   /* mục menu đang chọn: thở nhẹ + nảy khi vừa chuyển tới */
   function pulse(id,idx){const m=mem[id]||(mem[id]={idx,at:-99});if(m.idx!==idx){m.idx=idx;m.at=clock;}const d=clock-m.at;return 1+.025*Math.sin(clock/7)+(d<14?.12*(1-d/14):0);}
-  return{lite,n,frame,praise,rain,update,paint,stars,ting,count,pulse,shakeOn:()=>!!cfg.shake};
+  return{lite,n,frame,bo,praise,rain,update,paint,stars,ting,count,pulse,shakeOn:()=>!!cfg.shake};
 })();
 
 /* ---------- Âm thanh ---------- */
@@ -1281,23 +1284,33 @@ function drawView(p,vy,vh){
   const depth=DEPTH*(1-.17*p.fov);
   const project=(pt,z,wx,wy)=>{const sc=depth/Math.max(1,z);pt.x=W/2+sc*(wx-camX)*hs;pt.y=hor-sc*(wy-camY)*vh/2;pt.w=sc*ROADW*hs;pt.u=sc*hs;};
   const a={},b={};
+  /* GỘP ĐOẠN XA (05/12/2026): đoạn đường ở xa cao dưới 1 điểm ảnh (đo: 279/377 mảng mỗi khung) được gom thành MỘT dải
+     từ mép gần của đoạn đầu (ga) tới mép xa của đoạn cuối (gb) rồi mới vẽ — mắt không thấy khác, bớt ~2/3 lệnh vẽ mặt đường.
+     Gặp đoạn bị đồi che / quay lưng thì vẽ dải đang gom trước. Vạch đích luôn vẽ riêng từng đoạn. */
+  const fi0=Math.floor((R.finish+START)/SEG);let ga=null,gb=null,galt=0;
+  const strip=(e,f,alt,i)=>{
+    ctx.fillStyle=th.grass[alt];ctx.fillRect(0,f.y,W,Math.min(e.y,maxY)-f.y+1);
+    quad(th.rumble[alt],e.x,e.y,e.w*1.14,f.x,f.y,f.w*1.14);
+    quad(th.road[alt],e.x,e.y+.6,e.w,f.x,f.y,f.w);
+    if(alt){for(const l of[-1/3,1/3])quad('rgba(255,255,255,.85)',e.x+e.w*l,e.y,e.w*.016,f.x+f.w*l,f.y,f.w*.016);}
+    if(i>=fi0&&i<fi0+3){for(let c=0;c<10;c++){const l=-.9+c*.2;quad((c+i)%2?'#111':'#fff',e.x+e.w*l,e.y,e.w*.1,f.x+f.w*l,f.y,f.w*.1);}}
+    maxY=f.y;
+  };
+  const flush=()=>{if(ga){strip(ga,gb,galt,-1);ga=null;}};
   for(let k=0;k<DRAW;k++){
     const i=base+k,s=sget(i),y0=sget(i-1).y,z1=i*SEG-camZ,z2=z1+SEG;
     project(a,z1,-xa,y0);project(b,z2,-xa-dx,s.y);
     xa+=dx;dx+=s.curve;
     const pr=proj[k];pr.x=a.x;pr.y=a.y;pr.u=a.u;pr.w=a.w;pr.x2=b.x;pr.y2=b.y;pr.u2=b.u;pr.clip=maxY;pr.ok=z1>DEPTH*60;
-    if(z2<=DEPTH*60||b.y>=maxY)continue;
+    if(z2<=DEPTH*60||b.y>=maxY){flush();continue;}
     if(z1<=DEPTH*60){project(a,DEPTH*60,-xa+dx,y0);}
-    if(b.y>=a.y)continue;
-    const alt=Math.floor(i/3)%2;
-    ctx.fillStyle=th.grass[alt];ctx.fillRect(0,b.y,W,Math.min(a.y,maxY)-b.y+1);
-    quad(th.rumble[alt],a.x,a.y,a.w*1.14,b.x,b.y,b.w*1.14);
-    quad(th.road[alt],a.x,a.y+.6,a.w,b.x,b.y,b.w);
-    if(alt){for(const l of[-1/3,1/3])quad('rgba(255,255,255,.85)',a.x+a.w*l,a.y,a.w*.016,b.x+b.w*l,b.y,b.w*.016);}
-    const fz=R.finish+START,fi=Math.floor(fz/SEG);
-    if(i>=fi&&i<fi+3){for(let c=0;c<10;c++){const l=-.9+c*.2;quad((c+i)%2?'#111':'#fff',a.x+a.w*l,a.y,a.w*.1,b.x+b.w*l,b.y,b.w*.1);}}
-    maxY=b.y;
+    if(b.y>=a.y){flush();continue;}
+    const alt=Math.floor(i/3)%2,dich=i>=fi0&&i<fi0+3;
+    if(dich)flush();
+    else if(k<DRAW-1&&(ga?ga.y:a.y)-b.y<1){if(!ga){ga={x:a.x,y:a.y,w:a.w};galt=alt;}gb={x:b.x,y:b.y,w:b.w};continue;}
+    if(ga){const e=ga;ga=null;strip(e,b,galt,i);}else strip(a,b,alt,i);
   }
+  flush();
   // gom xe theo đoạn đường
   const bucket={};
   for(const c of racers()){if(c===p)continue;const k=Math.floor(c.z/SEG)-base;if(k>=0&&k<DRAW-1)(bucket[k]||(bucket[k]=[])).push(c);}
@@ -1465,6 +1478,7 @@ function loop(now){
   FX.frame(now-last);acc+=Math.min(100,now-last);last=now;
   requestAnimationFrame(loop);   // hẹn trước: một lỗi vẽ không được làm game đứng hình
   while(acc>=1000/60){tick();acc-=1000/60;}
+  if(FX.bo())return;   // máy vẫn chậm sau khi tiết kiệm: vẽ 1 khung mỗi 2 nhịp (FX.frame)
   try{FX.paint(ctx,cv,(state==='count'||state==='race'||state==='pause')?'dua'+cur:state,render);}catch(e){console.error(e);for(let i=0;i<8;i++)ctx.restore();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;}
   PADS.banner(ctx,W,twoP);
 }

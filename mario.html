@@ -52,11 +52,14 @@ const FX=(()=>{
   const cfg={q:'auto',shake:1};
   try{Object.assign(cfg,JSON.parse(localStorage.getItem('bin-hieu-ung')||'{}'));}catch(e){}
   const HALF=16,COL=['#ffd23f','#ff5d8f','#4cc9f0','#7CFC00','#ff9f1c','#b57bff'];
-  let slow=false,sum=0,cnt=0,lastKey=null,tr=99,snap=null,praises=[],conf=[],mem={},clock=0;
+  let slow=false,half=false,ve=true,sum=0,cnt=0,lastKey=null,tr=99,snap=null,praises=[],conf=[],mem={},clock=0;
   const lite=()=>cfg.q==='lite'||(cfg.q==='auto'&&slow);
   const n=k=>lite()?Math.ceil(k*.4):k;
-  /* chế độ tự động: máy vẽ chậm (dưới ~37 hình/giây) thì chuyển sang tiết kiệm */
-  function frame(dt){if(slow||dt<=0||dt>=100)return;sum+=dt;if(++cnt>=150){if(sum/cnt>27)slow=true;sum=cnt=0;}}
+  /* chế độ tự động: máy vẽ chậm (dưới ~37 hình/giây) thì chuyển sang tiết kiệm.
+     Đã tiết kiệm mà VẪN chậm (TV nóng lên sau một lúc chơi) ⇒ bậc 2: chỉ vẽ 1 khung mỗi 2 nhịp màn hình (đều 30 hình/giây,
+     hết cảnh lúc nhanh lúc khựng); luật chơi vẫn 60 nhịp/giây. Vòng lặp hỏi FX.bo() để bỏ vẽ. "Đầy đủ" thì không bao giờ hạ. */
+  function frame(dt){ve=half?!ve:true;if(half||cfg.q==='full'||dt<=0||dt>=100)return;sum+=dt;if(++cnt>=150){if(sum/cnt>27){if(lite())half=true;slow=true;}sum=cnt=0;}}
+  const bo=()=>!ve;
   const back=x=>1+2.9*Math.pow(x-1,3)+1.9*Math.pow(x-1,2);
   function star(c,x,y,r,col,rot){c.fillStyle=col;c.beginPath();for(let i=0;i<10;i++){const a=(rot||0)-Math.PI/2+i*Math.PI/5,k=i%2?r*.45:r;c.lineTo(x+Math.cos(a)*k,y+Math.sin(a)*k);}c.closePath();c.fill();}
   /* chữ khen nảy ra */
@@ -101,7 +104,7 @@ const FX=(()=>{
   const count=(v,t)=>Math.round(v*Math.max(0,Math.min(1,(t-20)/50)));
   /* mục menu đang chọn: thở nhẹ + nảy khi vừa chuyển tới */
   function pulse(id,idx){const m=mem[id]||(mem[id]={idx,at:-99});if(m.idx!==idx){m.idx=idx;m.at=clock;}const d=clock-m.at;return 1+.025*Math.sin(clock/7)+(d<14?.12*(1-d/14):0);}
-  return{lite,n,frame,praise,rain,update,paint,stars,ting,count,pulse,shakeOn:()=>!!cfg.shake};
+  return{lite,n,frame,bo,praise,rain,update,paint,stars,ting,count,pulse,shakeOn:()=>!!cfg.shake};
 })();
 
 /* ---------- Âm thanh ---------- */
@@ -1992,6 +1995,7 @@ function loop(now){
   requestAnimationFrame(loop);   // hẹn trước: một lỗi vẽ không được làm game đứng hình
   while(acc>=1000/60){tick();acc-=1000/60;}
   FX.frame(dt);
+  if(FX.bo())return;   // máy vẫn chậm sau khi tiết kiệm: vẽ 1 khung mỗi 2 nhịp (FX.frame)
   try{FX.paint(ctx,cv,(state==='play'||state==='pause'||state==='clear')?'man'+cur+(players[0]&&players[0].room&&state==='play'?'r':''):state,render);}catch(e){console.error(e);W=960;if(players.length)P=players[0];for(let i=0;i<8;i++)ctx.restore();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;}
   PADS.banner(ctx,960,twoP);
 }

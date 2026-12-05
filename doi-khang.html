@@ -227,11 +227,14 @@ const FX=(()=>{
   const cfg={q:'auto',shake:1};
   try{Object.assign(cfg,JSON.parse(localStorage.getItem('bin-hieu-ung')||'{}'));}catch(e){}
   const HALF=16,COL=['#ffd23f','#ff5d8f','#4cc9f0','#7CFC00','#ff9f1c','#b57bff'];
-  let slow=false,sum=0,cnt=0,lastKey=null,tr=99,snap=null,praises=[],conf=[],mem={},clock=0;
+  let slow=false,half=false,ve=true,sum=0,cnt=0,lastKey=null,tr=99,snap=null,praises=[],conf=[],mem={},clock=0;
   const lite=()=>cfg.q==='lite'||(cfg.q==='auto'&&slow);
   const n=k=>lite()?Math.ceil(k*.4):k;
-  /* chế độ tự động: máy vẽ chậm (dưới ~37 hình/giây) thì chuyển sang tiết kiệm */
-  function frame(dt){if(slow||dt<=0||dt>=100)return;sum+=dt;if(++cnt>=150){if(sum/cnt>27)slow=true;sum=cnt=0;}}
+  /* chế độ tự động: máy vẽ chậm (dưới ~37 hình/giây) thì chuyển sang tiết kiệm.
+     Đã tiết kiệm mà VẪN chậm (TV nóng lên sau một lúc chơi) ⇒ bậc 2: chỉ vẽ 1 khung mỗi 2 nhịp màn hình (đều 30 hình/giây,
+     hết cảnh lúc nhanh lúc khựng); luật chơi vẫn 60 nhịp/giây. Vòng lặp hỏi FX.bo() để bỏ vẽ. "Đầy đủ" thì không bao giờ hạ. */
+  function frame(dt){ve=half?!ve:true;if(half||cfg.q==='full'||dt<=0||dt>=100)return;sum+=dt;if(++cnt>=150){if(sum/cnt>27){if(lite())half=true;slow=true;}sum=cnt=0;}}
+  const bo=()=>!ve;
   const back=x=>1+2.9*Math.pow(x-1,3)+1.9*Math.pow(x-1,2);
   function star(c,x,y,r,col,rot){c.fillStyle=col;c.beginPath();for(let i=0;i<10;i++){const a=(rot||0)-Math.PI/2+i*Math.PI/5,k=i%2?r*.45:r;c.lineTo(x+Math.cos(a)*k,y+Math.sin(a)*k);}c.closePath();c.fill();}
   /* chữ khen nảy ra */
@@ -276,7 +279,7 @@ const FX=(()=>{
   const count=(v,t)=>Math.round(v*Math.max(0,Math.min(1,(t-20)/50)));
   /* mục menu đang chọn: thở nhẹ + nảy khi vừa chuyển tới */
   function pulse(id,idx){const m=mem[id]||(mem[id]={idx,at:-99});if(m.idx!==idx){m.idx=idx;m.at=clock;}const d=clock-m.at;return 1+.025*Math.sin(clock/7)+(d<14?.12*(1-d/14):0);}
-  return{lite,n,frame,praise,rain,update,paint,stars,ting,count,pulse,shakeOn:()=>!!cfg.shake};
+  return{lite,n,frame,bo,praise,rain,update,paint,stars,ting,count,pulse,shakeOn:()=>!!cfg.shake};
 })();
 
 /* ---------- Âm thanh ---------- */
@@ -2072,7 +2075,23 @@ const charPos=i=>[8+(i%11)*86,84+Math.floor(i/11)*156];
 function cardX(i){return 24+i*154;}   // thẻ vũ khí
 function wrapName(s){const w=s.split(' ');if(s.length<=10||w.length<2)return[s];const k=Math.ceil(w.length/2);return[w.slice(0,k).join(' '),w.slice(k).join(' ')];}
 const winPose=c=>POSE['v_'+c.kind]?'v_'+c.kind:c.kind==='robot'?'v_robotA':'win';
+/* MÀN CHỌN VÕ SĨ NHẸ CHO TV (05/12/2026): vẽ hơn 20 võ sĩ mỗi khung = 10.236 lệnh vẽ (đo). Võ sĩ KHÔNG được chọn dùng
+   ảnh chụp sẵn (đứng yên, mắt mở: chụp ở nhịp aT ngoài 7 nhịp chớp mắt); võ sĩ đang chọn vẫn vẽ động.
+   Chụp: vẽ võ sĩ vào góc canvas chính đã xoá trong suốt rồi chép sang canvas nhỏ — làm TRƯỚC drawStage nên không lộ.
+   Vào lại màn (hoặc đổi Hiệu ứng) thì chụp lại, để nhân vật bé vừa sửa không dính ảnh cũ. */
+const ANH_VS={};let anhVsT=-99;
+function chupVoSi(){
+  if(aT-anhVsT>8)for(const k in ANH_VS)delete ANH_VS[k];anhVsT=aT;
+  const lite=FX.lite()?1:0,thieu=CHARS.filter(c=>!ANH_VS[c.id+'|'+lite]);if(!thieu.length)return;
+  const a0=aT;ctx.save();ctx.setTransform(1,0,0,1,0,0);
+  try{for(const c of thieu){
+    const lech=((c.id||'').length*47+(c.kind||'').charCodeAt(0)*13)%190;aT=(285-(lech||0))%190;   // (aT+lệch)%190 = 95: mắt mở
+    ctx.clearRect(0,0,170,200);portrait(c,85,170,.45,1,'idle');
+    const k=document.createElement('canvas');k.width=170;k.height=200;k.getContext('2d').drawImage(cv,0,0,170,200,0,0,170,200);ANH_VS[c.id+'|'+lite]=k;}}
+  finally{aT=a0;ctx.restore();}
+}
 function drawChars(){
+  chupVoSi();
   drawStage('arena');ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(0,0,W,H);
   txt(twoP?'HAI BÉ CHỌN VÕ SĨ':'CHỌN VÕ SĨ CỦA BÉ',W/2,50,40,'#ffe066');
   const cols=['#12d6c2','#ff5d8f'],n=twoP?2:1;
@@ -2081,7 +2100,8 @@ function drawChars(){
     ctx.fillStyle=c.custom?(on?'rgba(255,214,80,.5)':'rgba(255,214,80,.28)'):on?'rgba(255,255,255,.3)':'rgba(255,255,255,.15)';rr(x,y,82,150,12);if(c.custom)star(x+70,y+14,8,'#ffe066');
     for(let p=0;p<n;p++)if(pick[p]===i){ctx.strokeStyle=cols[p];ctx.lineWidth=4;ctx.beginPath();ctx.rect(x+2+p*5,y+2+p*5,78-p*10,146-p*10);ctx.stroke();}
     const hop=on&&mine===undefined?Math.abs(Math.sin(aT/12))*6:0;
-    portrait(c,x+39,y+110-hop,on?.5:.45,1,mine!==undefined?winPose(c):'idle');
+    const anh=!on&&ANH_VS[c.id+'|'+(FX.lite()?1:0)];
+    if(anh)ctx.drawImage(anh,x+39-85,y+110-170);else portrait(c,x+39,y+110-hop,on?.5:.45,1,mine!==undefined?winPose(c):'idle');
     wrapName(c.name).forEach((s,k,all)=>txt(s,x+41,y+(all.length>1?124:132)+k*15,12,'#fff'));
     for(let p=0;p<n;p++)if(pick[p]===i)txt(twoP?(p+1)+'P'+(locked[p]?'✓':''):(locked[p]?'✓':'▼'),x+(twoP?(p?60:20):41),y+14,15,cols[p]);
   });
@@ -2185,6 +2205,7 @@ function loop(now){
   FX.frame(now-last);acc+=Math.min(100,now-last);last=now;
   requestAnimationFrame(loop);   // hẹn trước: một lỗi vẽ không được làm game đứng hình
   while(acc>=1000/60){tick();acc-=1000/60;}
+  if(FX.bo())return;   // máy vẫn chậm sau khi tiết kiệm: vẽ 1 khung mỗi 2 nhịp (FX.frame)
   try{FX.paint(ctx,cv,(state==='intro'||state==='fight'||state==='pause'||state==='ko'||state==='result')?'dau':state,render);}catch(e){console.error(e);for(let i=0;i<8;i++)ctx.restore();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;}
   PADS.banner(ctx,W,twoP);
 }
