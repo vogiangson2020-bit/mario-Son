@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Robo Nói Tiếng Anh</title>
+<title>Robo Trò Chuyện</title>
 <style>
 /* Robo — bạn trò chuyện tiếng Anh cho 4 bé 6–16 tuổi (02/12/2026, bản chỉ-trò-chuyện theo yêu cầu Sơn: mở app là vào thẳng màn chọn bé,
    mỗi bé có ảnh đại diện). Não = Gemini (gói Free) qua máy chủ trung gian robot-worker/worker.js trên Cloudflare — trang KHÔNG chứa khoá.
@@ -56,6 +56,14 @@ button.cam{background:var(--cam)} button.xanh{background:var(--xanh)} button.xam
 .dong.robot .bong{background:#efeaff;border-bottom-left-radius:4px}
 .dong.be-noi .bong{background:#ffe9d9;border-bottom-right-radius:4px}
 .bong .sua{display:block;font-size:15px;color:#1e7b3c;margin-top:4px}
+.bong .sai{color:#c62828;text-decoration:line-through;text-decoration-thickness:2px}
+.bong .moi,.luyen .moi{color:#1e7b3c;font-weight:800;background:#dff5e3;border-radius:4px;padding:0 2px}
+.bong .giai{display:block;font-size:14px;color:#7a5200;margin-top:3px}
+.bong .py,.luyen .py{display:block;font-size:15px;color:#6c4bd8;margin-top:2px}
+.bong .nghia{display:block;font-size:14px;color:#6b6590;font-style:italic;margin-top:2px}
+.be .nn{display:inline-block;margin-top:4px;font-size:13px;background:#efeaff;border-radius:8px;padding:2px 8px}
+.luyen{background:#e9fbe9;border:2px solid #2bb673;border-radius:14px;padding:8px 12px;margin-top:8px;text-align:center;font-size:18px}
+.luyen b{font-size:20px}
 .dang-nghe{background:#fff0f0;border:2px dashed #e5484d;border-radius:14px;padding:8px 12px;margin-top:8px;text-align:center;font-size:19px;min-height:2.2em}
 .goi-y{background:#fff6d6;border-radius:12px;padding:8px 12px;margin-top:8px;font-size:17px;text-align:center}
 .loi{color:#e5484d;text-align:center;margin-top:8px}
@@ -92,6 +100,30 @@ function luu() {
 let man = 'chon', dangSua = -1, thongBao = '', chat = null;
 const app = document.getElementById('app');
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+/* ---------- sửa ngữ pháp (06/12/2026, Sơn: "thêm sửa ngữ pháp ở câu trả lời của bé") ----------
+   khoaChu: so chữ bỏ hoa/thường + dấu câu, gộp dạng viết tắt (I'm = I am) ⇒ không tô nhầm chữ đúng chỉ khác dấu. */
+const VIET_TAT = { "i'm": 'i am', "it's": 'it is', "don't": 'do not', "doesn't": 'does not', "didn't": 'did not', "can't": 'cannot', "isn't": 'is not',
+  "aren't": 'are not', "that's": 'that is', "he's": 'he is', "she's": 'she is', "you're": 'you are', "we're": 'we are', "they're": 'they are', "let's": 'let us', "i've": 'i have', "won't": 'will not' };
+const HAN = '\u3400-\u9fff\uf900-\ufaff';   // chữ Hán (06/12: Robo nói tiếng Hoa)
+const BO_DAU = new RegExp("^[^a-z0-9'" + HAN + "]+|[^a-z0-9'" + HAN + "]+$", 'g');
+const khoaChu = s => String(s || '').toLowerCase().replace(/[’`]/g, "'").replace(new RegExp('([' + HAN + '])', 'g'), ' $1 ').split(/\s+/).map(w => w.replace(BO_DAU, '')).filter(Boolean)
+  .map(w => VIET_TAT[w] || w).join(' ').split(' ').filter(Boolean);
+/* so từng chữ (dãy con chung dài nhất): trả {a, b} mỗi phần tử {t: chữ hiển thị, lech: true nếu không có ở câu kia} */
+function soChu(cauA, cauB) {
+  /* chữ hiển thị kèm khoảng trắng phía sau (sp) — tiếng Hoa: mỗi chữ Hán một ô, không chèn dấu cách */
+  const tach = c => (String(c || '').trim().match(new RegExp('[' + HAN + '][^\\s' + HAN + 'a-zA-Z0-9]*\\s*|[^\\s' + HAN + ']+\\s*', 'g')) || []).map(x => ({ t: x.trim(), sp: /\s$/.test(x) }));
+  const ta = tach(cauA), tb = tach(cauB);
+  const k = w => khoaChu(w.t).join(' ');
+  const ka = ta.map(k), kb = tb.map(k), n = ka.length, m = kb.length;
+  const L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = ka[i] === kb[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const ga = new Array(n).fill(true), gb = new Array(m).fill(true);
+  for (let i = 0, j = 0; i < n && j < m;) { if (ka[i] === kb[j]) { ga[i] = gb[j] = false; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+  return { a: ta.map((x, i) => ({ t: x.t, sp: x.sp, lech: ga[i] && !!ka[i] })), b: tb.map((x, j) => ({ t: x.t, sp: x.sp, lech: gb[j] && !!kb[j] })) };
+}
+const veChu = (ds, cls) => ds.map(x => (x.lech ? '<span class="' + cls + '">' + esc(x.t) + '</span>' : esc(x.t)) + (x.sp === false ? '' : ' ')).join('').trim();
+const khopCau = (a, b) => { const x = khoaChu(a).join(' '); return !!x && x === khoaChu(b).join(' '); };
 function anhBe(i, cls) {
   const b = ds[i];
   if (b && b.anh) return '<img class="anh ' + (cls || '') + '" src="' + b.anh + '" alt="">';
@@ -126,48 +158,109 @@ function chonGiong() {
   const v = speechSynthesis.getVoices();
   giong = v.find(x => /en-US/i.test(x.lang) && /female|zira|jenny|aria|samantha|google us/i.test(x.name)) || v.find(x => /en-US/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null;
 }
-if (window.speechSynthesis) { chonGiong(); speechSynthesis.onvoiceschanged = chonGiong; }
+/* giọng tiếng Hoa phổ thông (06/12): zh-CN trước, rồi zh bất kỳ trừ Quảng Đông (zh-HK / yue) */
+let giongZh = null, daCoDsGiong = false;
+function chonGiongZh() {
+  if (!window.speechSynthesis) return;
+  const v = speechSynthesis.getVoices(); if (v.length) daCoDsGiong = true;
+  giongZh = v.find(x => /zh[-_]CN/i.test(x.lang)) || v.find(x => /^(zh|cmn)/i.test(x.lang) && !/HK|yue/i.test(x.lang)) || null;
+}
+if (window.speechSynthesis) { chonGiong(); chonGiongZh(); speechSynthesis.onvoiceschanged = () => { chonGiong(); chonGiongZh(); }; }
+
+/* ---------- TRÍ NHỚ + KHO CHỦ ĐỀ (06/12/2026, Sơn: "robot trò chuyện một thời gian quay lại câu hỏi cũ… mở rộng chủ đề không giới hạn") ----------
+   Mỗi bé lưu (cùng hồ sơ, qua nhiều lần chơi): daHoi = câu Robo đã hỏi (60 câu gần nhất) · soThich = Robo biết bé thích gì (30) ·
+   cdDung = chủ đề đã dùng. Mỗi lượt gửi kèm máy chủ ⇒ Robo không hỏi lại, nối tiếp sở thích; ~4 lượt Robo thì đổi chủ đề mới chưa dùng
+   (hết kho thì quay vòng — Robo vẫn tự do đổi góc nhìn). */
+const KHO_CHU_DE = ['your favourite toy', 'a dream holiday', 'animals in the ocean', 'dinosaurs', 'space and planets', 'robots and machines', 'the weather today',
+  'what you did at the weekend', 'cooking a simple dish', 'fruit and vegetables', 'a funny dream', 'superheroes and superpowers', 'drawing and colours',
+  'music and songs', 'sports you can play', 'a day at the zoo', 'jungle animals', 'insects and bugs', 'birds that can or cannot fly', 'cars, trains and planes',
+  'building things with blocks', 'your morning routine', 'a magic wand: three wishes', 'if you were an animal for a day', 'a treasure hunt story',
+  'pirates and islands', 'a visit to the doctor', 'jobs people do', 'what you want to be when you grow up', 'birthdays and parties', 'Tet holiday and festivals',
+  'the four seasons', 'rain, snow and rainbows', 'the moon and stars at night', 'your favourite cartoon or story', 'making a new friend', 'helping at home',
+  'pets and how to care for them', 'a picnic in the park', 'the beach and the sea', 'mountains and forests', 'counting and number games', 'shapes around you',
+  'a riddle game', 'opposites game (big/small, hot/cold)', 'rhyming words', 'tell a tiny story together', 'an invention you would make', 'a day without electricity',
+  'what makes you happy', 'feeling scared or brave', 'kindness and sharing', 'your favourite food and how it tastes', 'breakfast around the world',
+  'clothes for hot and cold days', 'a trip on a boat', 'flying in a hot-air balloon', 'living on the moon', 'talking to an alien friend', 'a robot pet',
+  'the biggest and smallest animals', 'how plants grow', 'water: where it comes from', 'recycling and keeping the earth clean', 'a shop role-play: buying fruit',
+  'a restaurant role-play: ordering food', 'asking for directions role-play', 'a phone call role-play', 'games you play with friends', 'hide and seek',
+  'board games and puzzles', 'a funny animal sound game', 'your school day (no school name)', 'favourite school subject', 'books and reading', 'a museum visit',
+  'magic tricks', 'circus and clowns', 'a camping night', 'campfire stories (not scary)', 'what is under the sea', 'volcanoes', 'the human body: what does the heart do',
+  'healthy habits', 'sleep and dreams', 'time: clocks and days of the week', 'months and your favourite month', 'colours of the rainbow', 'a colour hunt game',
+  'gardens and flowers', 'farm animals', 'a farm day role-play', 'ice cream flavours you would invent', 'a new holiday you would create', 'the best day ever'];
+const KHO_LON = ['video games: good and bad sides', 'social media and staying safe online', 'a movie you would recommend', 'travelling to another country',
+  'climate change: small things we can do', 'artificial intelligence and robots in the future', 'a famous inventor', 'your opinion: homework or no homework',
+  'a book or series you love and why', 'learning a new skill', 'teamwork and leadership', 'a debate: cats or dogs', 'cities of the future', 'space travel: would you go to Mars?'];
+const MAX_DA_HOI = 60, MAX_SO_THICH = 30, LUOT_DOI_CD = 4;
+const gonCau = q => khoaChu(q).join(' ');
+function cauHoiCuoi(noi) {   // câu hỏi cuối trong lời Robo (dấu ? hoặc ？)
+  const m = String(noi || '').match(/[^.!?。！？]*[?？]/g);
+  return m ? m[m.length - 1].trim().slice(0, 160) : '';
+}
+function chuDeMoi(b) {
+  const kho = KHO_CHU_DE.concat((+b.tuoi || 8) >= 12 ? KHO_LON : []);
+  b.cdDung = (b.cdDung || []).filter(x => kho.includes(x));
+  let con = kho.filter(x => !b.cdDung.includes(x));
+  if (!con.length) { b.cdDung = []; con = kho; }   // hết kho ⇒ quay vòng
+  const cd = con[Math.floor(Math.random() * con.length)];
+  b.cdDung.push(cd);
+  return cd;
+}
+function ghiNho(c, d) {   // sau mỗi câu Robo: lưu câu hỏi + sở thích mới vào hồ sơ bé
+  const b = ds[c.i]; if (!b) return;
+  const q = cauHoiCuoi(d.noi);
+  if (q && !(b.daHoi || []).some(x => gonCau(x) === gonCau(q))) b.daHoi = (b.daHoi || []).concat(q).slice(-MAX_DA_HOI);
+  const n = String(d.nho || '').trim().slice(0, 80);
+  if (n && !(b.soThich || []).some(x => x.toLowerCase() === n.toLowerCase())) b.soThich = (b.soThich || []).concat(n).slice(-MAX_SO_THICH);
+  if (++c.luotCd >= LUOT_DOI_CD) { c.chuDe = chuDeMoi(b); c.luotCd = 0; }
+  luu();
+}
 
 /* ---------- trò chuyện ---------- */
+const laZh = c => !!(c && c.be && c.be.nn === 'zh');
 function moChat(i) {
   const b = ds[i];
-  chat = { i, be: { ten: b.ten.trim(), tuoi: +b.tuoi || 8 }, lich: [], goiY: '', cho: false, nghe: false, mucAm: 0, daNoi: false, micBat: false,
-    dangNoi: false, tuNghe: chat ? chat.tuNghe : true, loi: '', huyNghe: null, xongNghe: null };
+  chat = { i, be: { ten: b.ten.trim(), tuoi: +b.tuoi || 8, nn: b.nn === 'zh' ? 'zh' : 'en' }, lich: [], goiY: '', cho: false, nghe: false, mucAm: 0, daNoi: false, micBat: false,
+    dangNoi: false, tuNghe: chat ? chat.tuNghe : true, loi: '', huyNghe: null, xongNghe: null, chuDe: chuDeMoi(b), luotCd: 0 };
   man = 'chat'; ve();
   hoiRobo(null);
 }
 async function hoiRobo(cauBe, amThanh) {
   if (!roboUrl) { chat.loi = 'Chưa có địa chỉ máy chủ Robo (mục Cài đặt ở màn chọn bé).'; ve(); return; }
   const c = chat, luotBe = cauBe !== null || !!amThanh;
-  const lichTruoc = (luotBe ? c.lich.slice(0, -1) : c.lich).slice(-16).map(m => ({ ai: m.ai, noi: m.noi }));
+  const lichTruoc = (luotBe ? c.lich.slice(0, -1) : c.lich).filter(m => !m.luyen).slice(-30).map(m => ({ ai: m.ai, noi: m.noi }));
   const cuoi = luotBe ? c.lich[c.lich.length - 1] : null;
   c.cho = true; c.loi = ''; ve();
   try {
     const r = await fetch(roboUrl, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ten: c.be.ten, tuoi: c.be.tuoi, lich_su: lichTruoc, cau_be: amThanh ? null : cauBe,
+      body: JSON.stringify({ ten: c.be.ten, tuoi: c.be.tuoi, ngon_ngu: c.be.nn, lich_su: lichTruoc, cau_be: amThanh ? null : cauBe,
+        da_hoi: (ds[c.i].daHoi || []).slice(-40), so_thich: (ds[c.i].soThich || []).slice(-MAX_SO_THICH), chu_de: c.chuDe,
         am_thanh: amThanh ? { mime: 'audio/wav', b64: amThanh } : undefined }) });
     let d = null; try { d = await r.json(); } catch (e) { }
     if (!d) throw new Error('máy chủ trả ' + r.status);
     if (d.loi) throw new Error(d.loi);
     if (chat !== c || man !== 'chat') return;
     if (amThanh && cuoi) cuoi.noi = (d.nghe || '').trim() || '🎤 (Robo chưa nghe rõ)';
-    if (cuoi && d.sua && d.sua.trim().toLowerCase() !== cuoi.noi.trim().toLowerCase()) cuoi.sua = d.sua;
-    c.lich.push({ ai: 'robot', noi: d.noi });
+    c.luyen = null;
+    if (cuoi && d.sua && !khopCau(d.sua, cuoi.noi)) { cuoi.sua = d.sua; cuoi.suaPy = d.sua_pinyin || ''; cuoi.giai = d.giai_thich || ''; c.luyen = { cau: d.sua.trim(), py: d.sua_pinyin || '', lan: 0 }; }
+    c.lich.push({ ai: 'robot', noi: d.noi, py: d.pinyin || '', nghia: d.nghia || '' });
+    ghiNho(c, d);
     c.goiY = d.goi_y || ''; c.cho = false; ve();
-    roboNoi(d.noi);
+    roboNoi(d.noi, c.luyen ? () => moiLuyen(c) : undefined);
   } catch (e) {
     if (chat !== c || man !== 'chat') return;
     if (amThanh && cuoi) cuoi.noi = '🎤 (chưa gửi được)';
     c.cho = false; c.loi = 'Robo chưa trả lời được: ' + e.message; ve();
   }
 }
-function roboNoi(text) {
+/* sau(): việc làm khi Robo nói xong (mặc định: tự nghe câu trả lời nếu bật «Robo nói xong tự nghe") */
+function roboNoi(text, sau) {
   const c = chat;
   let daXong = false;
   const xong = () => {
     if (daXong) return; daXong = true; clearTimeout(du);
     if (chat !== c || man !== 'chat') return;
     c.dangNoi = false; ve();
+    if (sau) { sau(); return; }
     if (c.tuNghe && CO_MIC) setTimeout(() => { if (chat === c && !c.nghe && !c.cho) ngheChat(); }, 300);
   };
   // một số điện thoại không bắn onend ⇒ hẹn giờ dự phòng theo độ dài câu
@@ -175,21 +268,64 @@ function roboNoi(text) {
   if (!window.speechSynthesis) { xong(); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-US'; if (giong) u.voice = giong;
-  u.rate = c.be.tuoi <= 8 ? .8 : c.be.tuoi <= 11 ? .88 : .95;
+  if (laZh(c)) { u.lang = 'zh-CN'; if (giongZh) u.voice = giongZh; u.rate = c.be.tuoi <= 8 ? .7 : c.be.tuoi <= 11 ? .78 : .88; }
+  else { u.lang = 'en-US'; if (giong) u.voice = giong; u.rate = c.be.tuoi <= 8 ? .8 : c.be.tuoi <= 11 ? .88 : .95; }
   u.pitch = 1.25;
   u.onend = xong; u.onerror = xong;
   c.dangNoi = true; ve();
   speechSynthesis.speak(u);
 }
+/* ---------- LUYỆN LẠI câu đúng: Robo đọc câu đã sửa, bé nói lại; đúng ⇒ khen; sai ⇒ thử thêm (tối đa 2 lần), rồi trò chuyện tiếp ---------- */
+const LUYEN_TOI_DA = 2;
+function moiLuyen(c) {
+  if (chat !== c || !c.luyen) return;
+  roboNoi((laZh(c) ? '请跟我说：' : c.be.tuoi <= 8 ? 'Say it with me: ' : 'Can you say: ') + c.luyen.cau, () => {
+    if (c.tuNghe && CO_MIC) setTimeout(() => { if (chat === c && c.luyen && !c.nghe && !c.cho) ngheChat(true); }, 300);
+  });
+}
+function boLuyen() { if (chat) { chat.luyen = null; ve(); } }
+/* chấm bằng máy chủ (bản ghi âm hoặc chữ gõ). Máy chủ chưa cập nhật (không trả "dung") ⇒ tự so lời bé nghe được với câu đúng */
+async function kiemLuyen(b64, text) {
+  const c = chat;
+  if (!c || !c.luyen || c.cho) return;
+  const cau = c.luyen.cau;
+  const be = { ai: 'be', noi: b64 ? '🎤 …' : String(text || '').trim().slice(0, 300), luyen: true };
+  c.lich.push(be); c.cho = true; c.loi = ''; ve();
+  let d = null;
+  try {
+    const r = await fetch(roboUrl, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ten: c.be.ten, tuoi: c.be.tuoi, ngon_ngu: c.be.nn, lich_su: [], luyen: cau, cau_be: b64 ? null : be.noi,
+        am_thanh: b64 ? { mime: 'audio/wav', b64 } : undefined }) });
+    try { d = await r.json(); } catch (e) { }
+    if (!d) throw new Error('máy chủ trả ' + r.status);
+    if (d.loi) throw new Error(d.loi);
+  } catch (e) {
+    if (chat !== c) return;
+    c.cho = false; be.noi = b64 ? '🎤 (chưa gửi được)' : be.noi; c.loi = 'Robo chưa chấm được: ' + e.message; ve(); return;
+  }
+  if (chat !== c || man !== 'chat') return;
+  if (b64) be.noi = (d.nghe || '').trim() || '🎤 (Robo chưa nghe rõ)';
+  const dung = typeof d.dung === 'boolean' ? d.dung : khopCau(b64 ? d.nghe : be.noi, cau);
+  be.dat = dung; c.luyen.lan++;
+  const xong = dung || c.luyen.lan >= LUYEN_TOI_DA;
+  const zh = laZh(c), coMay = typeof d.dung === 'boolean' && d.noi;
+  let loi = coMay ? d.noi : dung ? (zh ? '太棒了！' : 'Great job!') : (zh ? '差一点！再听一次：' : 'Almost! Listen: ') + cau;
+  if (!dung && xong) loi += zh ? ' 没关系，我们继续聊吧！' : ' Good try! Let\'s keep talking.';
+  c.lich.push({ ai: 'robot', noi: loi, py: coMay ? d.pinyin || '' : '', nghia: coMay ? d.nghia || '' : '', luyen: true });
+  c.cho = false;
+  if (xong) c.luyen = null;
+  ve();
+  roboNoi(loi, xong ? undefined : () => { if (c.tuNghe && CO_MIC) setTimeout(() => { if (chat === c && c.luyen && !c.nghe && !c.cho) ngheChat(true); }, 300); });
+}
 /* Nghe = TỰ GHI ÂM: getUserMedia → PCM → WAV 16 kHz mono → máy chủ → Gemini vừa nghe vừa trả lời (một lượt).
    02/12: Web Speech trên Android Chrome 158 của bé treo ngay sau "start" (nhật ký: "start 18", không sự kiện nào) ⇒ bỏ hẳn Web Speech.
    Dừng khi: đã nói rồi im 1,5 giây (gửi) · bấm "✓ Xong" (gửi) · 15 giây (gửi) · 8 giây không nghe tiếng nào (KHÔNG gửi). */
-async function ngheChat() {
+async function ngheChat(luyen) {
   const c = chat;
   if (!CO_MIC || !c || c.nghe || c.cho || man !== 'chat') return;
   if (window.speechSynthesis) speechSynthesis.cancel();
   if (c.huyNghe) c.huyNghe();
+  c.dangLuyen = !!(luyen && c.luyen);   // ghi âm này là bé NÓI LẠI câu đúng (chấm) hay trả lời Robo (trò chuyện)
   c.nghe = true; c.mucAm = 0; c.daNoi = false; c.micBat = false; c.loi = ''; c.nhatKy = ''; ve();
   const t0 = Date.now();
   let stream;
@@ -211,7 +347,8 @@ async function ngheChat() {
     c.huyNghe = c.xongNghe = null; c.nghe = false;
     const nk = 'ghi ' + (Date.now() - t0) + ' ms · ' + Math.round(tong / sr * 10) / 10 + ' s âm · mức cao nhất ' + dinh.toFixed(3) + ' · ' + sr + ' Hz';
     if (!gui || !tong) { c.loi = !tong ? 'Micro không gửi âm thanh nào về — thử tắt mở lại trang.' : 'Robo chưa nghe thấy bé nói — bấm 🎤 rồi nói to, gần máy hơn nhé.'; c.nhatKy = nk; ve(); return; }
-    beNoiAm(taoWav(khuc, sr));
+    const wav = taoWav(khuc, sr);
+    if (c.dangLuyen && c.luyen) kiemLuyen(wav); else beNoiAm(wav);
   };
   proc.onaudioprocess = e => {
     if (xongPhien) return;
@@ -263,12 +400,14 @@ function capNhatNghe() {
 }
 function beNoiAm(b64) {
   if (!chat || chat.cho) return;
+  chat.luyen = null;   // bé trả lời Robo luôn ⇒ bỏ qua phần nói lại
   chat.lich.push({ ai: 'be', noi: '🎤 …' }); chat.goiY = '';
   hoiRobo(null, b64);
 }
 function beNoi(text) {
   text = String(text || '').trim().slice(0, 300);
   if (!text || !chat || chat.cho) return;
+  if (chat.luyen) { kiemLuyen(null, text); return; }   // đang luyện: câu gõ là câu NÓI LẠI
   chat.lich.push({ ai: 'be', noi: text }); chat.goiY = '';
   hoiRobo(text);
 }
@@ -297,9 +436,9 @@ function ve() {
   veChon();
 }
 function veChon() {
-  app.innerHTML = veRobo('') + '<h1>Robo Nói Tiếng Anh</h1><p class="phu">Chạm vào bé để trò chuyện với Robo</p>' +
+  app.innerHTML = veRobo('') + '<h1>Robo Trò Chuyện</h1><p class="phu">Chạm vào bé để trò chuyện với Robo</p>' +
     '<div class="luoi">' + ds.map((b, i) => b.ten.trim() ?
-      '<div class="be" tabindex="0" data-l="chat" data-i="' + i + '">' + anhBe(i) + '<div class="ten">' + esc(b.ten) + '</div><div class="tuoi">' + esc(b.tuoi) + ' tuổi</div>' +
+      '<div class="be" tabindex="0" data-l="chat" data-i="' + i + '">' + anhBe(i) + '<div class="ten">' + esc(b.ten) + '</div><div class="tuoi">' + esc(b.tuoi) + ' tuổi</div><div class="nn">' + (b.nn === 'zh' ? '🇨🇳 Tiếng Hoa' : '🇬🇧 Tiếng Anh') + '</div>' +
       '<button class="xam sua-be" data-l="sua" data-i="' + i + '" title="Sửa tên, tuổi, ảnh">✏️</button></div>' :
       '<div class="be" tabindex="0" data-l="sua" data-i="' + i + '" style="opacity:.75"><div class="anh chu" style="background:#c9c2ea">＋</div><div class="ten">Thêm bé</div></div>').join('') + '</div>' +
     (thongBao ? '<p class="loi" style="background:#fff;border-radius:10px;padding:6px">' + esc(thongBao) + '</p>' : '') +
@@ -317,28 +456,42 @@ function veSua() {
     (b.anh ? '<button class="xam" data-l="xoa-anh">Bỏ ảnh</button>' : '') + '</div>' +
     '<label>Tên (để trống = không có bé này)</label><input id="oTen" type="text" maxlength="20" value="' + esc(b.ten) + '">' +
     '<label>Tuổi (Robo nói dễ hay khó theo tuổi)</label><input id="oTuoi" type="number" min="4" max="18" value="' + esc(b.tuoi) + '">' +
+    '<label>Robo nói tiếng</label><select id="oNn" style="font-size:18px;padding:8px;border:2px solid #d9d2f5;border-radius:10px;width:100%"><option value="en"' + (b.nn === 'zh' ? '' : ' selected') + '>🇬🇧 Tiếng Anh</option><option value="zh"' + (b.nn === 'zh' ? ' selected' : '') + '>🇨🇳 Tiếng Hoa (phổ thông, chữ giản thể)</option></select>' +
+    ((b.daHoi || []).length || (b.soThich || []).length ? '<label>🧠 Robo nhớ về bé</label><div class="nho" style="text-align:left">' + (b.soThich && b.soThich.length ? 'Robo biết: ' + esc(b.soThich.join(' · ')) + '<br>' : '') + 'Đã hỏi ' + (b.daHoi || []).length + ' câu, đã nói ' + (b.cdDung || []).length + ' chủ đề.</div><div class="hang"><button class="xam" data-l="xoa-nho">Xoá trí nhớ của Robo</button></div>' : '') +
     (thongBao ? '<p class="loi">' + esc(thongBao) + '</p>' : '') +
     '<div class="hang"><button class="xanh" data-l="luu-be">✔ Lưu</button><button class="xam" data-l="ve-chon">Huỷ</button></div></div>';
 }
 function veChat() {
   const c = chat;
-  const tt = c.cho ? '🤔 Robo đang nghĩ…' : c.nghe ? '👂 Robo đang nghe ' + esc(c.be.ten) + '…' : c.dangNoi ? '🔊 Robo đang nói…' : '';
+  const tt = c.cho ? '🤔 Robo đang nghĩ…' : c.nghe ? '👂 Robo đang nghe ' + esc(c.be.ten) + (c.dangLuyen ? ' nói lại' : '') + '…' : c.dangNoi ? '🔊 Robo đang nói…' : '';
+  /* câu của bé: chữ sai gạch đỏ; câu sửa: chữ đúng tô xanh; dưới là giải thích tiếng Việt */
+  const bongBe = m => {
+    if (m.luyen) return (m.dat === true ? '✅ ' : m.dat === false ? '🔄 ' : '🔁 ') + esc(m.noi);
+    if (!m.sua) return esc(m.noi);
+    const s = soChu(m.noi, m.sua);
+    return veChu(s.a, 'sai') + '<span class="sua">✏️ Nói đúng hơn: ' + veChu(s.b, 'moi') + (m.suaPy ? ' (' + esc(m.suaPy) + ')' : '') + '</span>' + (m.giai ? '<span class="giai">💡 ' + esc(m.giai) + '</span>' : '');
+  };
+  const dangLuyen = c.luyen && !c.cho && !c.nghe;
   app.innerHTML =
     '<div class="the">' +
     '<div class="dau">' + veRobo(c.dangNoi ? 'noi' : c.nghe ? 'nghe' : '') + anhBe(c.i) + '</div>' +
     '<div class="trang-thai">' + (tt || esc(c.be.ten) + ' và <b>Robo</b>') + '</div>' +
     '<div class="khung-chat" id="khungChat">' + c.lich.map(m => m.ai === 'robot' ?
-      '<div class="dong robot"><div class="bong">' + esc(m.noi) + '</div></div>' :
-      '<div class="dong be-noi">' + anhBe(c.i) + '<div class="bong">' + esc(m.noi) + (m.sua ? '<span class="sua">✏️ Nói đúng hơn: ' + esc(m.sua) + '</span>' : '') + '</div></div>').join('') + '</div>' +
+      '<div class="dong robot"><div class="bong">' + esc(m.noi) + (m.py ? '<span class="py">' + esc(m.py) + '</span>' : '') + (m.nghia ? '<span class="nghia">' + esc(m.nghia) + '</span>' : '') + '</div></div>' :
+      '<div class="dong be-noi">' + anhBe(c.i) + '<div class="bong">' + bongBe(m) + '</div></div>').join('') + '</div>' +
     (c.nghe ? '<div class="dang-nghe" id="dangNghe"></div>' : '') +
-    (c.goiY && !c.cho && !c.nghe ? '<div class="goi-y">💡 ' + esc(c.goiY) + '</div>' : '') +
+    (dangLuyen ? '<div class="luyen">🔁 ' + esc(c.be.ten) + ' nói lại câu đúng nhé' + (c.luyen.lan ? ' (lần ' + (c.luyen.lan + 1) + ')' : '') + ':<br><b>' + esc(c.luyen.cau) + '</b>' + (c.luyen.py ? '<span class="py">' + esc(c.luyen.py) + '</span>' : '') +
+      '<div class="hang">' + (CO_MIC ? '<button class="mic" data-l="luyen-noi" id="nutChinh">🎤 Nói lại</button>' : '') +
+      '<button class="xam" data-l="luyen-nghe">🔊 Nghe câu đúng</button><button class="xam" data-l="luyen-bo">Bỏ qua</button></div></div>' : '') +
+    (c.goiY && !c.cho && !c.nghe && !dangLuyen ? '<div class="goi-y">💡 ' + esc(c.goiY) + '</div>' : '') +
     (c.loi ? '<div class="loi">' + esc(c.loi) + '</div>' : '') +
     (c.loi && c.nhatKy ? '<div class="nho">Nhật ký micro: ' + esc(c.nhatKy) + ' · ' + esc((navigator.userAgent.match(/(Android [\d.]+|iPhone OS [\d_]+|Windows NT [\d.]+)/) || [''])[0]) + '</div>' : '') +
     '<div class="hang">' +
     (CO_MIC ? (c.nghe ? '<button class="xanh mic" data-l="xong-noi" id="nutChinh">✓ Xong</button>'
-      : '<button class="mic" data-l="noi" id="nutChinh"' + (c.cho ? ' disabled' : '') + '>🎤 Bấm để nói</button>') : '') +
+      : dangLuyen ? '' : '<button class="mic" data-l="noi" id="nutChinh"' + (c.cho ? ' disabled' : '') + '>🎤 Bấm để nói</button>') : '') +
     (c.lich.length && !c.nghe ? '<button class="xam" data-l="nghe-lai">🔊 Nghe lại</button>' : '') + '</div>' +
-    '<div class="go"><input id="oGo" placeholder="Hoặc gõ câu tiếng Anh rồi Enter…" maxlength="300"><button class="xam" data-l="gui">Gửi</button></div>' +
+    (laZh(c) && daCoDsGiong && !giongZh ? '<div class="nho">Máy này chưa có giọng đọc tiếng Hoa — Robo vẫn hiện chữ. Cài giọng: Cài đặt máy → Ngôn ngữ → Chuyển văn bản thành giọng nói → tải tiếng Trung.</div>' : '') +
+    '<div class="go"><input id="oGo" placeholder="' + (laZh(c) ? 'Hoặc gõ câu tiếng Hoa (chữ Hán hoặc pinyin) rồi Enter…' : 'Hoặc gõ câu tiếng Anh rồi Enter…') + '" maxlength="300"><button class="xam" data-l="gui">Gửi</button></div>' +
     '<div class="hang"><label><input type="checkbox" id="tuNghe"' + (c.tuNghe ? ' checked' : '') + '> Robo nói xong tự nghe</label>' +
     '<button class="xam" data-l="ve-chon">← Chọn bé khác</button></div></div>';
   capNhatNghe();
@@ -352,14 +505,18 @@ app.addEventListener('click', e => {
   if (l === 'sua') { e.stopPropagation(); dangSua = i; thongBao = ''; man = 'sua'; ve(); }
   else if (l === 'chat') { thongBao = ''; moChat(i); }
   else if (l === 'xoa-anh') { delete ds[dangSua].anh; luu(); ve(); }
+  else if (l === 'xoa-nho') { if (confirm('Xoá trí nhớ của Robo về bé này (câu đã hỏi, sở thích, chủ đề đã nói)?')) { delete ds[dangSua].daHoi; delete ds[dangSua].soThich; delete ds[dangSua].cdDung; luu(); ve(); } }
   else if (l === 'luu-be') {
     const ten = document.getElementById('oTen').value.trim().slice(0, 20), tuoi = Math.min(18, Math.max(4, +document.getElementById('oTuoi').value || 8));
-    ds[dangSua].ten = ten; ds[dangSua].tuoi = tuoi;
+    ds[dangSua].ten = ten; ds[dangSua].tuoi = tuoi; ds[dangSua].nn = (document.getElementById('oNn') || {}).value === 'zh' ? 'zh' : 'en';
     thongBao = luu() ? '' : 'Không lưu được (bộ nhớ trình duyệt đầy hoặc bị chặn).';
     man = 'chon'; ve();
   }
   else if (l === 've-chon') { roiChat(); thongBao = ''; man = 'chon'; ve(); }
   else if (l === 'noi') ngheChat();
+  else if (l === 'luyen-noi') ngheChat(true);
+  else if (l === 'luyen-nghe') { if (chat && chat.luyen) roboNoi(chat.luyen.cau, () => {}); }
+  else if (l === 'luyen-bo') boLuyen();
   else if (l === 'xong-noi') { if (chat && chat.xongNghe) chat.xongNghe(); }
   else if (l === 'nghe-lai') { const r = [...chat.lich].reverse().find(m => m.ai === 'robot'); if (r) roboNoi(r.noi); }
   else if (l === 'gui') { const o = document.getElementById('oGo'); if (o && o.value.trim()) beNoi(o.value); }
