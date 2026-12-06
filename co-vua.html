@@ -172,7 +172,7 @@ const keys={},tap={};
 addEventListener('keydown',e=>{keys[e.code]=1;tap[e.code]=1;audioInit();if(['Space','Enter','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Backspace'].indexOf(e.code)>=0)e.preventDefault();});
 addEventListener('keyup',e=>{keys[e.code]=0;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;});
-const NAMES=['left','right','up','down','ok','back','hint','undo','start'];
+const NAMES=['left','right','up','down','ok','back','hint','undo','start','view','rotl','rotr'];
 const DIRS=['left','right','up','down'];
 const newRaw=()=>{const r={};NAMES.forEach(k=>r[k]=0);return r;};
 const prs=[newRaw(),newRaw()],prev=[newRaw(),newRaw()],held=[newRaw(),newRaw()],pressed=newRaw();
@@ -180,14 +180,14 @@ let twoP=false,armed=false,aT=0,padCount=0;
 function padRaw(p,r){
   const b=i=>p.buttons[i]&&(p.buttons[i].pressed||p.buttons[i].value>.5),x=p.axes[0]||0,y=p.axes[1]||0;
   if(x<-.5||b(14))r.left=1;if(x>.5||b(15))r.right=1;if(y<-.55||b(12))r.up=1;if(y>.55||b(13))r.down=1;
-  if(b(0))r.ok=1;if(b(1))r.back=1;if(b(2))r.hint=1;if(b(3)||b(8))r.undo=1;if(b(9))r.start=1;
+  if(b(0))r.ok=1;if(b(1))r.back=1;if(b(2))r.hint=1;if(b(3)||b(8))r.undo=1;if(b(9))r.start=1;if(b(10)||b(11))r.view=1;if(b(4)||b(6))r.rotl=1;if(b(5)||b(7))r.rotr=1;
   if(r.ok||r.start)audioInit();
 }
 /* nhấn = vừa bấm; giữ nút hướng thì con trỏ tự chạy (chờ 16 nhịp rồi 5 nhịp/lần) */
 function poll(){
   const A=newRaw(),B=newRaw(),K=c=>keys[c]||tap[c]?1:0;
   A.left=K('ArrowLeft');A.right=K('ArrowRight');A.up=K('ArrowUp');A.down=K('ArrowDown');A.ok=K('Space')|K('Enter');
-  A.back=K('Backspace')|K('KeyB');A.hint=K('KeyH')|K('KeyX');A.undo=K('KeyU')|K('KeyY');A.start=K('KeyP')|K('Escape');
+  A.back=K('Backspace')|K('KeyB');A.hint=K('KeyH')|K('KeyX');A.undo=K('KeyU')|K('KeyY');A.start=K('KeyP')|K('Escape');A.view=K('KeyV');A.rotl=K('KeyQ');A.rotr=K('KeyE');
   B.left=K('KeyA');B.right=K('KeyD');B.up=K('KeyW');B.down=K('KeyS');B.ok=K('KeyF');
   const r=PADS.scan();padCount=r.list.length;
   r.list.forEach((p,i)=>padRaw(p,(twoP&&r.who[i]!==0)?B:A));
@@ -371,7 +371,7 @@ let lvSel=0;try{lvSel=Math.min(7,Math.max(0,+localStorage.getItem(LV_KEY)||0));}
 
 /* ================= TRẠNG THÁI VÁN ================= */
 let state='mode',mm=0,pm=0,rm=0,cm=0,lvl=0,human=0,cur={x:4,y:6},selSq=0,targets=[],hint=null,anim=null,think=null,res=null,promo=null,lastMv=null,msg='',msgT=0,dirty=true,capd=[[],[]];
-const flip=()=>!twoP&&human===1;
+const flip=()=>use3d()&&twoP?G.side===1:!twoP&&human===1;
 const sqAt=(x,y)=>flip()?SQ(7-x,7-y):SQ(x,y);
 const xyOf=s=>flip()?{x:7-FILE(s),y:7-ROW(s)}:{x:FILE(s),y:ROW(s)};
 const isHumanTurn=()=>twoP||G.side===human;
@@ -384,7 +384,7 @@ function say(s){msg=s;msgT=150;}
 function doMove(m,byMachine){
   const p=G.b[m.f];
   const u=make(G,m);G.uci.push(uciOf(m));G.keys.push(posKey(G));
-  if(u.cap)capd[1-colOf(p)].push(u.cap);
+  if(u.cap)capd[colOf(p)].push(u.cap);   /* capd[bên ĂN] — khớp undo (06/12: trước ghi nhầm vào bên bị ăn) */
   lastMv={f:m.f,t:m.t};anim={m,p:m.pr?m.pr+colOf(p)*8:p,t:0,n:byMachine?18:10};
   selSq=0;targets=[];hint=null;dirty=true;
   const chk=inCheck(G);
@@ -463,34 +463,36 @@ const ACT={
   mode(i){if(i===2)location.href='index.html';else if(i===1){twoP=true;human=0;lvl=0;newGame();}else{twoP=false;state='level';sfInit();}},
   level(i){lvl=i;try{localStorage.setItem(LV_KEY,String(lvl));}catch(e){}state='color';cm=0;},
   color(i){human=i===2?(Math.random()<.5?0:1):i;newGame();},
-  pause(i){if(i===0)state='play';else if(i===1)newGame();else if(i===2){sfDung();state='mode';}else location.href='index.html';},
+  pause(i){if(i===0)state='play';else if(i===1)newGame();else if(i===2){toggle3d();state='play';}else if(i===3){sfDung();state='mode';}else location.href='index.html';},
   result(i){if(i===0)newGame();else if(i===1){sfDung();state=twoP?'mode':'level';}else location.href='index.html';}   // luôn có đường về màn chọn game
 };
 function tick(){
-  aT++;poll();FX.update();
+  aT++;poll();FX.update();upd3d();
+  if(pressed.view&&(state==='play'||state==='pause'))toggle3d();
   if(state==='mode'){mm=menu(3,mm);if(pressed.ok)ACT.mode(mm);}
   else if(state==='level'){lvSel=menu(8,lvSel);if(pressed.back)state='mode';else if(pressed.ok)ACT.level(lvSel);}
   else if(state==='color'){cm=menu(3,cm);if(pressed.back)state='level';else if(pressed.ok)ACT.color(cm);}
   else if(state==='play')updPlay();
-  else if(state==='pause'){pm=menu(4,pm);if(pressed.ok)ACT.pause(pm);else if(pressed.start)state='play';}
+  else if(state==='pause'){pm=menu(5,pm);if(pressed.ok)ACT.pause(pm);else if(pressed.start)state='play';}
   else if(state==='result'){rm=menu(3,rm);if(pressed.ok)ACT.result(rm);}
 }
 
 /* ---------- Chạm / chuột (điều khiển TV có con trỏ) ---------- */
 const BX=24,BY=40,SZ=60;
-const LIST_Y={mode:[250,54],level:[150,44],color:[250,54],pause:[230,54],result:[300,54]};
+const LIST_Y={mode:[250,54],level:[150,44],color:[250,54],pause:[214,52],result:[300,54]};
 cv.addEventListener('pointerdown',e=>{
   audioInit();if(!armed)armed=true;
   const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
   const L=LIST_Y[state];
   if(state==='play'&&!promo&&isHumanTurn()&&!anim){
-    if(x>=BX&&x<BX+8*SZ&&y>=BY&&y<BY+8*SZ){cur={x:Math.floor((x-BX)/SZ),y:Math.floor((y-BY)/SZ)};pick();}
+    if(use3d()){const s=sq3dAt(x,y);if(s){cur=xyOf(s);pick();}}
+    else if(x>=BX&&x<BX+8*SZ&&y>=BY&&y<BY+8*SZ){cur={x:Math.floor((x-BX)/SZ),y:Math.floor((y-BY)/SZ)};pick();}
     return;
   }
   if(state==='play'&&promo){const i=Math.floor((x-(W/2-170))/85);if(y>230&&y<330&&i>=0&&i<4){promo.i=i;const m=promo.ms.find(q=>q.pr===[QQ,RR,BB,NN][i]);promo=null;if(m)doMove(m,false);}return;}
   if(!L)return;
   const i=Math.round((y-L[0])/L[1]);
-  const n={mode:3,level:8,color:3,pause:4,result:3}[state];
+  const n={mode:3,level:8,color:3,pause:5,result:3}[state];
   if(i<0||i>=n)return;
   if(state==='mode')mm=i;else if(state==='level')lvSel=i;else if(state==='color')cm=i;else if(state==='pause')pm=i;else rm=i;
   ACT[state](i);
@@ -551,6 +553,8 @@ function drawTitle(){
   txt('Máy cờ cấp 4–8: Stockfish 19 (giấy phép GPL-3) · mã nguồn: github.com/nmrugg/stockfish.js',W/2,H-12,12,'#c9d4ee');   // GPL-3: ghi nguồn khi phát hành công khai
 }
 function render(){
+  if(V3.g){const hien=use3d()&&(state==='play'||state==='pause'||state==='result');V3.g.style.display=hien?'block':'none';
+    if(hien&&V3.g.style.width!==cv.style.width){V3.g.style.width=cv.style.width;V3.g.style.height=cv.style.height;}}
   if(state==='mode'){drawTitle();list(['Chơi với máy','2 bé chơi với nhau','Đổi game khác'],mm,LIST_Y.mode[0],54,30);return;}
   if(state==='level'){bg();txt('CHỌN CẤP ĐỘ',W/2,60,40,'#ffe066','#7a2a8e');
     LEVELS.forEach((L,i)=>{const a=i===lvSel,y=LIST_Y.level[0]+i*44;if(a){ctx.fillStyle='rgba(255,224,102,.25)';rr(ctx,130,y-20,700,40,12);}
@@ -560,13 +564,15 @@ function render(){
   if(state==='color'){bg();txt('BÉ CẦM QUÂN NÀO?',W/2,110,42,'#ffe066','#7a2a8e');txt('Cấp '+(lvl+1)+': '+LEVELS[lvl].ten,W/2,170,22,'#fff');
     list(['Quân trắng (đi trước)','Quân đen','Bốc thăm ngẫu nhiên'],cm,LIST_Y.color[0],54,30);txt('B quay lại',W/2,H-30,19,'#fff','#1c1c50');return;}
   drawGame();
-  if(state==='pause'){ctx.fillStyle='rgba(0,0,0,.62)';ctx.fillRect(0,0,W,H);txt('TẠM DỪNG',W/2,150,46,'#ffe066');list(['Chơi tiếp','Ván mới','Về chọn cách chơi','Về màn chọn game'],pm,LIST_Y.pause[0],54,28);}
+  if(state==='pause'){ctx.fillStyle='rgba(0,0,0,.62)';ctx.fillRect(0,0,W,H);txt('TẠM DỪNG',W/2,150,46,'#ffe066');list(['Chơi tiếp','Ván mới',use3d()?'Đổi sang hình 2D phẳng':'Đổi sang hình 3D','Về chọn cách chơi','Về màn chọn game'],pm,LIST_Y.pause[0],52,28);}
   if(state==='result'&&res){ctx.fillStyle='rgba(0,0,0,.62)';ctx.fillRect(0,0,W,H);
     const t=res.w<0?'Hoà rồi!':twoP?(res.w===0?'Quân Trắng thắng!':'Quân Đen thắng!'):res.w===human?'Bé thắng rồi!':'Máy thắng ván này';
     txt(t,W/2,170,52,'#ffe066','#8e2a6b');txt(res.why,W/2,230,24,'#fff');
     list(['Ván mới',twoP?'Về chọn cách chơi':'Đổi cấp độ','Về màn chọn game'],rm,LIST_Y.result[0],54,28);}
 }
 function drawGame(){
+  if(use3d()){ctx.clearRect(0,0,W,H);draw3d();}
+  else{
   bg();
   if(dirty||!bdC)buildBoard();
   ctx.drawImage(bdC,BX-14,BY-14);
@@ -584,6 +590,7 @@ function drawGame(){
   /* con trỏ */
   if(state==='play'&&isHumanTurn()&&!res){const k=1+.06*Math.sin(aT/8);ctx.save();ctx.translate(sx(cur.x)+30,sy(cur.y)+30);ctx.scale(k,k);
     ctx.strokeStyle=twoP?(G.side===0?'#ffffff':'#ff7ab0'):'#4cc9f0';ctx.lineWidth=5;ctx.strokeRect(-28,-28,56,56);ctx.restore();}
+  }
   /* bảng bên phải */
   const px=540;
   ctx.fillStyle='rgba(0,0,0,.25)';rr(ctx,px,24,396,496,18);
@@ -599,13 +606,146 @@ function drawGame(){
   capRow(capd[1],280,twoP?'Đen đã ăn:':human===1?'Bé đã ăn:':'Máy đã ăn:');
   if(msgT>0||(G&&inCheck(G)&&!res))txt(msgT>0?msg:'Vua đang bị chiếu!',px+198,380,20,'#ffd23f','#1c1c50');
   if(!twoP&&LEVELS[lvl].elo&&SF.hong)txt('(máy cờ mạnh chưa chạy được — đang dùng máy cờ đơn giản)',px+198,410,13,'#ffd0a0');
-  const lg=['A: chọn / đi quân','B: bỏ chọn','X: gợi ý nước đi','Y: đi lại','START: tạm dừng'];
+  const lg=['A: chọn / đi quân','B: bỏ chọn','X: gợi ý nước đi','Y: đi lại','START: tạm dừng',use3d()?'LB/RB: xoay bàn':V3.ok?'V: bật hình 3D':''];
   lg.forEach((s,i)=>txt(s,px+20+(i%2)*190,440+Math.floor(i/2)*26,16,'#fff',null,'left'));
   /* phong cấp */
   if(promo){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,0,W,H);txt('Tốt phong thành quân gì?',W/2,190,32,'#ffe066','#1c1c50');
     [QQ,RR,BB,NN].forEach((t,i)=>{const x=W/2-170+i*85+42,a=i===promo.i;ctx.fillStyle=a?'#ffe066':'rgba(255,255,255,.25)';rr(ctx,x-38,236,76,86,14);drawPiece(ctx,t+G.side*8,x,282,66);});
     txt('◀ ▶ chọn · A đồng ý · B thôi',W/2,360,20,'#fff','#1c1c50');}
 }
+
+
+/* ================= 3D THẬT (06/12/2026) — three.js 0.170 (MIT), tệp three.module.min.js CÙNG thư mục =================
+   sha256 08fd7545…39e7 = tệp trong gói npm three@0.170.0 (gói khớp integrity registry). Nạp bằng import() động trong script thường
+   (không thêm thẻ <script type="module"> — bộ kiểm game đọc MỘT khối script). Không có WebGL / thiếu tệp ⇒ V3.hong, chơi 2D như cũ.
+   Canvas WebGL nằm DƯỚI canvas 2D: 2D xoá trong suốt rồi chỉ vẽ bảng bên phải + menu. Luật, máy cờ, điều khiển không đổi. */
+/* camera: đo bằng số 06/12 — 4 góc bàn chiếu ra màn hình x 25…523 (bảng bên phải từ 540), y ~128…440 */
+const V3={camR:13.6,camH:14.3,camT:.9,muon:true,ok:false,hong:false,T:null,g:null,r:null,sc:null,cam:null,den:null,quan:null,dong:null,khoa:'',hl:null,yaw:0,lech:0,rc:null,mat8:null,geo:{},mt:{}};
+try{V3.muon=localStorage.getItem('co-vua-3d')!=='0';}catch(e){}
+const use3d=()=>V3.ok&&V3.muon&&!!G;
+function load3d(){
+  if(typeof WebGLRenderingContext==='undefined'||location.protocol==='file:'){V3.hong=true;return;}
+  try{import('./three.module.min.js').then(T=>{try{init3d(T);}catch(e){console.error(e);V3.hong=true;}},()=>{V3.hong=true;});}catch(e){V3.hong=true;}
+}
+function toggle3d(){
+  if(!V3.ok){say(V3.hong?'Máy này chưa chạy được hình 3D':'Đang nạp hình 3D…');return;}
+  V3.muon=!V3.muon;try{localStorage.setItem('co-vua-3d',V3.muon?'1':'0');}catch(e){}
+  dirty=true;V3.khoa='';say(V3.muon?'Hình 3D':'Hình 2D phẳng');
+}
+const wx=f=>f-3.5,wz=r=>r-3.5;
+function init3d(T){
+  V3.T=T;
+  const g=document.createElement('canvas');g.width=W;g.height=H;
+  g.style.cssText='display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)';
+  document.body.insertBefore(g,cv);V3.g=g;
+  const lite=FX.lite();
+  const r=new T.WebGLRenderer({canvas:g,antialias:!lite,powerPreference:'low-power'});
+  r.setPixelRatio(1);r.setSize(W,H,false);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.outputColorSpace=T.SRGBColorSpace;
+  const sc=new T.Scene();sc.background=new T.Color(0x24305e);
+  const cam=new T.PerspectiveCamera(34,W/H,.1,100);cam.setViewOffset(W,H,206,-18,W,H);   // bàn nằm bên trái, chừa chỗ bảng bên phải
+  sc.add(new T.HemisphereLight(0xfff4e0,0x2a2a48,1.25));
+  const d=new T.DirectionalLight(0xffffff,2.4);d.position.set(-5,12,7);d.castShadow=!lite;
+  d.shadow.mapSize.set(1024,1024);Object.assign(d.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:32});d.shadow.bias=-.0006;sc.add(d);
+  /* bàn: thân gỗ + mặt in ô và toạ độ (một ảnh) */
+  const ban=new T.Mesh(new T.BoxGeometry(9.3,.45,9.3),new T.MeshStandardMaterial({color:0x5b3416,roughness:.6}));ban.position.y=-.225;ban.receiveShadow=true;ban.castShadow=true;   /* thân bàn chắn bóng, không thì bóng quân lọt xuống sàn dưới mép bàn */sc.add(ban);
+  const bang=new T.Mesh(new T.PlaneGeometry(40,40),new T.MeshStandardMaterial({color:0x1c2346,roughness:1}));bang.rotation.x=-Math.PI/2;bang.position.y=-.46;bang.receiveShadow=true;sc.add(bang);
+  const tc=document.createElement('canvas');tc.width=tc.height=1024;const c=tc.getContext('2d'),u=1024/9.3,o=.65*u;
+  c.fillStyle='#6b3f1d';c.fillRect(0,0,1024,1024);
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){c.fillStyle=(x+y)%2?'#b58153':'#f4dfb6';c.fillRect(o+x*u,o+y*u,u+.5,u+.5);}
+  c.font='bold 40px "Segoe UI",Roboto,Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#f4dfb6';
+  for(let i=0;i<8;i++){c.fillText('abcdefgh'[i],o+i*u+u/2,1024-o/2);c.fillText(String(8-i),o/2,o+i*u+u/2);
+    c.save();c.translate(o+i*u+u/2,o/2);c.rotate(Math.PI);c.fillText('abcdefgh'[i],0,0);c.restore();c.save();c.translate(1024-o/2,o+i*u+u/2);c.rotate(Math.PI);c.fillText(String(8-i),0,0);c.restore();}
+  const tex=new T.CanvasTexture(tc);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+  const mat=new T.Mesh(new T.PlaneGeometry(9.3,9.3),new T.MeshStandardMaterial({map:tex,roughness:.55}));mat.rotation.x=-Math.PI/2;mat.position.y=.002;mat.receiveShadow=true;sc.add(mat);V3.mat8=mat;
+  /* quân cờ: mặt tròn xoay (Lathe) + Mã đùn từ hình đầu ngựa */
+  const seg=lite?14:28,L=pts=>new T.LatheGeometry(pts.map(p=>new T.Vector2(p[0],p[1])),seg);
+  const G3=V3.geo;
+  G3[PN]=[L([[0,0],[.34,0],[.35,.06],[.3,.1],[.27,.13],[.17,.2],[.12,.42],[.18,.45],[.18,.48],[.11,.5],[.16,.56],[.18,.63],[.15,.7],[.08,.75],[0,.76]])];
+  G3[RR]=[L([[0,0],[.37,0],[.38,.06],[.32,.1],[.29,.14],[.24,.2],[.21,.62],[.27,.66],[.28,.86],[.2,.86],[.2,.78],[0,.78]])];
+  G3[BB]=[L([[0,0],[.36,0],[.37,.06],[.31,.1],[.28,.14],[.18,.22],[.13,.52],[.2,.56],[.2,.6],[.12,.62],[.19,.72],[.2,.8],[.15,.9],[.08,.96],[.05,.98],[.07,1.01],[.06,1.05],[0,1.06]])];
+  G3[QQ]=[L([[0,0],[.38,0],[.39,.06],[.33,.1],[.3,.14],[.19,.24],[.14,.66],[.22,.7],[.22,.74],[.15,.76],[.2,.84],[.27,1.02],[.2,1.04],[.12,1.06],[0,1.07]])];
+  G3[KK]=[L([[0,0],[.39,0],[.4,.06],[.34,.1],[.31,.14],[.2,.24],[.15,.72],[.23,.76],[.23,.8],[.16,.82],[.22,.94],[.24,1.08],[.16,1.1],[0,1.12]])];
+  G3[NN]=[L([[0,0],[.36,0],[.37,.06],[.31,.1],[.28,.14],[.24,.2],[.22,.3],[0,.3]])];
+  const sh=new T.Shape();[[-.18,.26],[-.21,.5],[-.15,.72],[-.06,.86],[-.03,.98],[.02,.9],[.06,.84],[.18,.75],[.31,.6],[.33,.52],[.25,.47],[.12,.52],[.06,.45],[.15,.26]].forEach((p,i)=>i?sh.lineTo(p[0],p[1]):sh.moveTo(p[0],p[1]));
+  const dau=new T.ExtrudeGeometry(sh,{depth:.24,bevelEnabled:true,bevelThickness:.035,bevelSize:.03,bevelSegments:lite?1:3,steps:1});dau.translate(0,0,-.12);
+  V3.dauNgua=dau;V3.cauHau=new T.SphereGeometry(.055,10,8);V3.chopHau=new T.SphereGeometry(.07,12,10);V3.thanhGia=new T.BoxGeometry(.07,.28,.07);V3.ngangGia=new T.BoxGeometry(.22,.07,.07);V3.mat=new T.SphereGeometry(.028,8,6);V3.rang=new T.BoxGeometry(.11,.12,.13);
+  V3.mt[0]=new T.MeshStandardMaterial({color:0xf2e4c4,roughness:.42,metalness:.05});
+  V3.mt[1]=new T.MeshStandardMaterial({color:0x262a40,roughness:.3,metalness:.25});
+  V3.mt.mat=[new T.MeshBasicMaterial({color:0x2a1a0e}),new T.MeshBasicMaterial({color:0xe8e8f5})];
+  V3.quan=new T.Group();sc.add(V3.quan);
+  /* lớp đánh dấu: ô vừa đi, chiếu, ô chọn, ô đi được, gợi ý, con trỏ */
+  const phang=(w,h)=>{const q=new T.PlaneGeometry(w,h);q.rotateX(-Math.PI/2);return q;};
+  const m=(col,op)=>new T.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false});
+  const o1=phang(.98,.98),hl={};
+  const tile=(col,op,y)=>{const t=new T.Mesh(o1,m(col,op));t.position.y=y;t.visible=false;sc.add(t);return t;};
+  hl.last=[tile(0xffd640,.42,.006),tile(0xffd640,.42,.006)];hl.chieu=tile(0xff2828,.6,.008);hl.chon=tile(0xffe066,.55,.01);hl.gyF=tile(0x22c55e,.5,.012);hl.gyT=tile(0x22c55e,.5,.012);
+  const dot=new T.CircleGeometry(.15,20);dot.rotateX(-Math.PI/2);const ring=new T.RingGeometry(.36,.46,28);ring.rotateX(-Math.PI/2);
+  hl.dot=[];hl.ring=[];for(let i=0;i<28;i++){const a=new T.Mesh(dot,m(0x1ea03c,.75));a.position.y=.014;a.visible=false;sc.add(a);hl.dot.push(a);const b=new T.Mesh(ring,m(0x1ea03c,.8));b.position.y=.014;b.visible=false;sc.add(b);hl.ring.push(b);}
+  hl.tro=new T.Group();const mt=new T.MeshBasicMaterial({color:0x4cc9f0});hl.troMat=mt;
+  for(const [x,z,w,dd] of[[0,-.47,1,.08],[0,.47,1,.08],[-.47,0,.08,1],[.47,0,.08,1]]){const b=new T.Mesh(new T.BoxGeometry(w,.06,dd),mt);b.position.set(x,.03,z);hl.tro.add(b);}
+  hl.tro.visible=false;sc.add(hl.tro);
+  hl.ten=new T.Group();const gm=new T.MeshBasicMaterial({color:0x22c55e,transparent:true,opacity:.85});
+  const than=new T.Mesh(new T.BoxGeometry(.14,.06,1),gm);than.position.z=-.5;const mui=new T.Mesh(new T.ConeGeometry(.24,.42,16),gm);mui.rotation.x=-Math.PI/2;mui.position.z=-1.1;
+  hl.ten.add(than,mui);hl.tenThan=than;hl.tenMui=mui;hl.ten.visible=false;sc.add(hl.ten);
+  V3.hl=hl;V3.r=r;V3.sc=sc;V3.cam=cam;V3.den=d;V3.ok=true;dirty=true;
+}
+function quan3d(p){
+  const T=V3.T,t=typOf(p),col=colOf(p),grp=new T.Group(),mat=V3.mt[col];
+  const add=(geo,x,y,z)=>{const q=new T.Mesh(geo,mat);q.position.set(x||0,y||0,z||0);q.castShadow=true;q.receiveShadow=true;grp.add(q);return q;};
+  grp.scale.setScalar(1.22);   /* quân to hơn ô một chút: nhìn từ xa bé vẫn phân biệt được */
+  for(const geo of V3.geo[t])add(geo);
+  if(t===QQ){for(let i=0;i<8;i++){const a=i*Math.PI/4;add(V3.cauHau,Math.cos(a)*.25,1.04,Math.sin(a)*.25);}add(V3.chopHau,0,1.12,0);}
+  if(t===KK){add(V3.thanhGia,0,1.26,0);add(V3.ngangGia,0,1.29,0);}
+  if(t===RR){for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4,k=new T.Mesh(V3.rang,mat);k.castShadow=true;k.position.set(Math.cos(a)*.22,.92,Math.sin(a)*.22);k.rotation.y=-a;grp.add(k);}}
+  if(t===NN){const h=new T.Group();const q=new T.Mesh(V3.dauNgua,mat);q.castShadow=true;h.add(q);
+    for(const z of[-.15,.15]){const e=new T.Mesh(V3.mat,V3.mt.mat[col]);e.position.set(.05,.74,z);h.add(e);}
+    h.rotation.y=col===0?0:Math.PI;/* quay ngang: từ chỗ bé ngồi thấy rõ hình đầu ngựa */grp.add(h);}
+  return grp;
+}
+function datO(o,s,y){o.position.set(wx(FILE(s)),y||0,wz(ROW(s)));}
+function draw3d(){
+  const T=V3.T,hl=V3.hl,r=V3.r;
+  if(FX.lite()&&V3.den.castShadow)V3.den.castShadow=false;   // máy chậm: tắt bóng đổ
+  /* quân đứng yên: dựng lại khi thế cờ đổi */
+  const k=G.b.join()+'|'+(anim?anim.m.f+'>'+anim.m.t:'');
+  if(k!==V3.khoa){V3.khoa=k;V3.quan.clear();
+    for(let s=21;s<99;s++){const p=G.b[s];if(!p||p===OFF)continue;if(anim&&s===anim.m.t)continue;const q=quan3d(p);datO(q,s);V3.quan.add(q);}
+    if(V3.dong){V3.sc.remove(V3.dong);V3.dong=null;}
+    if(anim){V3.dong=quan3d(anim.p);V3.sc.add(V3.dong);}}
+  if(anim&&V3.dong){const t=anim.t/anim.n,e=1-Math.pow(1-t,3),f0=FILE(anim.m.f),r0=ROW(anim.m.f),f1=FILE(anim.m.t),r1=ROW(anim.m.t);
+    V3.dong.position.set(wx(f0+(f1-f0)*e),Math.sin(t*Math.PI)*(.35+.12*Math.hypot(f1-f0,r1-r0)),wz(r0+(r1-r0)*e));}
+  /* đánh dấu */
+  hl.last.forEach((t,i)=>{t.visible=!!lastMv;if(lastMv)datO(t,i?lastMv.t:lastMv.f,t.position.y);});
+  const chk=inCheck(G);hl.chieu.visible=chk&&!anim;if(chk)datO(hl.chieu,G.king[G.side],.008);
+  hl.chon.visible=!!selSq;if(selSq)datO(hl.chon,selSq,.01);
+  let nd=0,nr=0;hl.dot.forEach(x=>x.visible=false);hl.ring.forEach(x=>x.visible=false);
+  for(const m of targets){if(G.b[m.t]||m.ep){const q=hl.ring[nr++];if(q){q.visible=true;datO(q,m.t,.014);}}else{const q=hl.dot[nd++];if(q){q.visible=true;datO(q,m.t,.014);}}}
+  hl.gyF.visible=hl.gyT.visible=hl.ten.visible=!!hint;
+  if(hint){datO(hl.gyF,hint.f,.012);datO(hl.gyT,hint.t,.012);
+    const x1=wx(FILE(hint.f)),z1=wz(ROW(hint.f)),x2=wx(FILE(hint.t)),z2=wz(ROW(hint.t)),dd=Math.hypot(x2-x1,z2-z1);
+    hl.ten.position.set(x1,.45+.08*Math.sin(aT/6),z1);hl.ten.rotation.y=Math.atan2(-(x2-x1),-(z2-z1));
+    hl.tenThan.scale.z=Math.max(.01,dd-.42);hl.tenThan.position.z=-(dd-.42)/2;hl.tenMui.position.z=-(dd-.21);}
+  const tro=state==='play'&&isHumanTurn()&&!res;hl.tro.visible=tro;
+  if(tro){const s=sqAt(cur.x,cur.y);datO(hl.tro,s,.0);const kk=1+.06*Math.sin(aT/8);hl.tro.scale.set(kk,1,kk);hl.troMat.color.set(twoP?(G.side===0?0xffffff:0xff7ab0):0x4cc9f0);}
+  /* camera: theo phía bé (2 bé: theo người đến lượt), cộng phần xoay tay LB/RB */
+  const R=V3.camR,yw=V3.yaw+V3.lech;V3.cam.position.set(Math.sin(yw)*R,V3.camH,Math.cos(yw)*R);V3.cam.lookAt(Math.sin(yw)*V3.camT,0,Math.cos(yw)*V3.camT);
+  r.render(V3.sc,V3.cam);
+}
+/* nhịp camera (trong tick, không trong vẽ ⇒ tốc độ quay không phụ thuộc số hình/giây) */
+function upd3d(){
+  if(!V3.ok||!G)return;
+  const dich=flip()?Math.PI:0;let d=dich-V3.yaw;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;V3.yaw+=d*.08;
+  const q=held[0],p=held[1];
+  if(q.rotl||p.rotl)V3.lech=Math.max(-.75,V3.lech-.02);else if(q.rotr||p.rotr)V3.lech=Math.min(.75,V3.lech+.02);
+}
+function sq3dAt(x,y){
+  const T=V3.T;if(!V3.rc)V3.rc=new T.Raycaster();
+  V3.rc.setFromCamera(new T.Vector2(x/W*2-1,-(y/H*2-1)),V3.cam);
+  const h=V3.rc.intersectObject(V3.mat8)[0];if(!h)return 0;
+  const f=Math.floor(h.point.x+4),r=Math.floor(h.point.z+4);
+  return f>=0&&f<8&&r>=0&&r<8?SQ(f,r):0;
+}
+load3d();
 
 /* ---------- Vòng lặp: hẹn khung sau TRƯỚC, lỗi vẽ không được làm game đứng hình ---------- */
 let last=performance.now(),acc=0;
