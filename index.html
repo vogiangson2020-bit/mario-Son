@@ -101,7 +101,8 @@ const PADS=(()=>{
 const GAMES=[
   {url:'mario.html',name:'Bin Giải Cứu Công Chúa',info:'Chạy nhảy 10 màn · 1–2 người',col:'#ff9f1c',art:artHero},
   {url:'dua-xe.html',name:'Đua Xe Siêu Tốc',info:'10 đường đua · 1–2 người',col:'#e8394f',art:artRace},
-  {url:'doi-khang.html',name:'Võ Đài Nhí',info:'Đấu võ 10 trận · 1–2 người',col:'#8e44ad',art:artFight}
+  {url:'doi-khang.html',name:'Võ Đài Nhí',info:'Đấu võ 10 trận · 1–2 người',col:'#8e44ad',art:artFight},
+  {url:'co-vua.html',name:'Cờ Vua Của Bé',info:'8 cấp độ · 1–2 người',col:'#2563eb',art:artChess}
 ];
 const LAST='goc-game-chon';
 let sel=0,aT=0,padCount=0,armed=false,leaving=false,row=0,opt=0;
@@ -148,7 +149,8 @@ function open(i){
 }
 addEventListener('pageshow',()=>{leaving=false;armed=false;aT=0;});
 
-const CW=290,CH=292,CY=112,GAP=26;
+/* 4 thẻ (06/12/2026): thẻ hẹp lại, hình minh hoạ vẽ ở khung gốc 258×180 rồi THU NHỎ theo tỉ lệ (ART_K) — hình 3 game cũ giữ nguyên nét */
+const CW=216,CH=244,CY=112,GAP=12,ART_K=(CW-32)/258,ART_H=Math.round(180*ART_K);
 function cardX(i){return (W-GAMES.length*CW-(GAMES.length-1)*GAP)/2+i*(CW+GAP);}
 cv.addEventListener('pointerdown',e=>{
   const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
@@ -164,6 +166,21 @@ function txt(s,x,y,sz,col,st){
   ctx.font='bold '+sz+'px "Segoe UI",Roboto,Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
   if(st){ctx.lineWidth=Math.max(3,sz/5);ctx.strokeStyle=st;ctx.strokeText(s,x,y);}
   ctx.fillStyle=col;ctx.fillText(s,x,y);
+}
+/* cỡ chữ lớn nhất (≤ sz) để chữ vừa bề rộng maxW */
+function vua(s,sz,maxW){ctx.font='bold '+sz+'px "Segoe UI",Roboto,Arial,sans-serif';const w=ctx.measureText(s).width;return w>maxW?Math.max(12,Math.floor(sz*maxW/w)):sz;}
+function artChess(w,h){
+  for(let y=0;y<6;y++)for(let x=0;x<9;x++){ctx.fillStyle=(x+y)%2?'#b58153':'#f4dfb6';ctx.fillRect(x*30-6,y*30,30,30);}
+  const piece=(x,y,s,blk,kind)=>{
+    ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.lineJoin='round';ctx.lineWidth=2.6;
+    ctx.fillStyle=blk?'#2a2d48':'#fffaf0';ctx.strokeStyle=blk?'#0b0c18':'#5b3a1e';
+    const path=p=>{ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.closePath();ctx.fill();ctx.stroke();};
+    path([-19,17,19,17,19,26,-19,26]);
+    if(kind==='k'){path([-13,17,-15,-8,-6,-12,6,-12,15,-8,13,17]);path([-11,-17,11,-17,11,-10,-11,-10]);ctx.lineWidth=4.5;ctx.beginPath();ctx.moveTo(0,-30);ctx.lineTo(0,-18);ctx.moveTo(-6,-25);ctx.lineTo(6,-25);ctx.stroke();}
+    else{path([-13,17,-12,2,-16,-6,-12,-14,-4,-22,4,-24,9,-18,15,-4,14,6,9,6,4,0,6,17]);ctx.fillStyle=blk?'#e8e8f5':'#2a1a0e';circ(-3,-12,2.4);}
+    ctx.restore();};
+  piece(78,104,2.2,false,'n');piece(184,96,2.4,true,'k');
+  txt('8 cấp',w/2,22,22,'#ffe066','#241448');
 }
 function artHero(w,h){
   ctx.fillStyle='#7fd0ff';ctx.fillRect(0,0,w,h);
@@ -283,9 +300,9 @@ function draw(){
     const on=i===sel&&row===0,x=cardX(i),y=CY-(on?8+Math.sin(aT/12)*3:0);
     if(on){ctx.fillStyle='rgba(255,224,102,'+(.75+.25*Math.sin(aT/8))+')';rr(x-9,y-9,CW+18,CH+18,30);}
     ctx.fillStyle=on?'#ffffff':'#c9d4ee';rr(x,y,CW,CH,24);
-    ctx.save();ctx.beginPath();ctx.rect(x+16,y+16,CW-32,180);ctx.clip();ctx.translate(x+16,y+16);gm.art(CW-32,180);ctx.restore();
-    txt(gm.name,x+CW/2,y+228,gm.name.length>18?20:25,gm.col,'#241448');
-    txt(gm.info,x+CW/2,y+264,17,'#3a3a5a');
+    ctx.save();ctx.beginPath();ctx.rect(x+16,y+16,CW-32,ART_H);ctx.clip();ctx.translate(x+16,y+16);ctx.scale(ART_K,ART_K);gm.art(258,180);ctx.restore();
+    txt(gm.name,x+CW/2,y+ART_H+52,vua(gm.name,24,CW-18),gm.col,'#241448');
+    txt(gm.info,x+CW/2,y+ART_H+88,vua(gm.info,17,CW-18),'#3a3a5a');
   });
   OPT.forEach(([x,y,w,h],i)=>{
     const on=row===1&&opt===i;
