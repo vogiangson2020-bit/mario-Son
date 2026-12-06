@@ -158,12 +158,23 @@ function chonGiong() {
   const v = speechSynthesis.getVoices();
   giong = v.find(x => /en-US/i.test(x.lang) && /female|zira|jenny|aria|samantha|google us/i.test(x.name)) || v.find(x => /en-US/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null;
 }
-/* giọng tiếng Hoa phổ thông (06/12): zh-CN trước, rồi zh bất kỳ trừ Quảng Đông (zh-HK / yue) */
-let giongZh = null, daCoDsGiong = false;
+/* giọng tiếng Hoa phổ thông (06/12): chấm điểm từng giọng, lấy giọng TỐT NHẤT máy có — bỏ Quảng Đông (zh-HK / yue).
+   Sơn 06/12 (iPhone): "phát âm tiếng Hoa sai" — đúng tiếng Hoa nhưng sai thanh / chữ đa âm. iOS mặc định giọng RÚT GỌN (compact) chất lượng thấp;
+   bản Cao cấp (premium) / Nâng cao (enhanced) đọc chuẩn hơn nhiều nhưng phải tải trong Cài đặt ⇒ ưu tiên premium > enhanced > zh-CN thường > zh khác,
+   và báo trên màn trò chuyện khi máy chỉ có giọng thường. */
+let giongZh = null, giongZhTot = false, daCoDsGiong = false;
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const diemGiongZh = x => {
+  const lang = String(x.lang || ''), ten = (x.name || '') + ' ' + (x.voiceURI || '');
+  if (!/^(zh|cmn)/i.test(lang) || /HK|yue|Cantonese/i.test(lang + ' ' + ten)) return -1;
+  return (/premium|cao cấp|高品质|优化/i.test(ten) ? 30 : /enhanced|nâng cao|增强/i.test(ten) ? 20 : 0) + (/[-_]CN|Hans/i.test(lang) ? 5 : 0) + (x.localService === false ? 1 : 0);
+};
 function chonGiongZh() {
   if (!window.speechSynthesis) return;
   const v = speechSynthesis.getVoices(); if (v.length) daCoDsGiong = true;
-  giongZh = v.find(x => /zh[-_]CN/i.test(x.lang)) || v.find(x => /^(zh|cmn)/i.test(x.lang) && !/HK|yue/i.test(x.lang)) || null;
+  let tot = null, d = -1;
+  for (const x of v) { const k = diemGiongZh(x); if (k > d) { d = k; tot = x; } }
+  giongZh = tot; giongZhTot = d >= 20;
 }
 if (window.speechSynthesis) { chonGiong(); chonGiongZh(); speechSynthesis.onvoiceschanged = () => { chonGiong(); chonGiongZh(); }; }
 
@@ -268,7 +279,7 @@ function roboNoi(text, sau) {
   if (!window.speechSynthesis) { xong(); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  if (laZh(c)) { u.lang = 'zh-CN'; if (giongZh) u.voice = giongZh; u.rate = c.be.tuoi <= 8 ? .7 : c.be.tuoi <= 11 ? .78 : .88; }
+  if (laZh(c)) { u.lang = (giongZh && giongZh.lang) || 'zh-CN'; if (giongZh) u.voice = giongZh; u.rate = c.be.tuoi <= 8 ? .82 : c.be.tuoi <= 11 ? .88 : .94; }   /* đọc quá chậm thì giọng iOS méo thanh */
   else { u.lang = 'en-US'; if (giong) u.voice = giong; u.rate = c.be.tuoi <= 8 ? .8 : c.be.tuoi <= 11 ? .88 : .95; }
   u.pitch = 1.25;
   u.onend = xong; u.onerror = xong;
@@ -491,6 +502,9 @@ function veChat() {
       : dangLuyen ? '' : '<button class="mic" data-l="noi" id="nutChinh"' + (c.cho ? ' disabled' : '') + '>🎤 Bấm để nói</button>') : '') +
     (c.lich.length && !c.nghe ? '<button class="xam" data-l="nghe-lai">🔊 Nghe lại</button>' : '') + '</div>' +
     (laZh(c) && daCoDsGiong && !giongZh ? '<div class="nho">Máy này chưa có giọng đọc tiếng Hoa — Robo vẫn hiện chữ. Cài giọng: Cài đặt máy → Ngôn ngữ → Chuyển văn bản thành giọng nói → tải tiếng Trung.</div>' : '') +
+    (laZh(c) && giongZh && !giongZhTot ? '<div class="nho">Giọng đọc: ' + esc(giongZh.name) + ' (bản thường, có thể đọc sai thanh). Đọc chuẩn hơn: ' +
+      (IOS ? 'iPhone/iPad → Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Trung (Trung Quốc đại lục) → tải giọng có chữ «Nâng cao» hoặc «Cao cấp», rồi mở lại trang.'
+        : 'Cài đặt máy → Ngôn ngữ → Chuyển văn bản thành giọng nói → tải giọng tiếng Trung chất lượng cao, rồi mở lại trang.') + '</div>' : '') +
     '<div class="go"><input id="oGo" placeholder="' + (laZh(c) ? 'Hoặc gõ câu tiếng Hoa (chữ Hán hoặc pinyin) rồi Enter…' : 'Hoặc gõ câu tiếng Anh rồi Enter…') + '" maxlength="300"><button class="xam" data-l="gui">Gửi</button></div>' +
     '<div class="hang"><label><input type="checkbox" id="tuNghe"' + (c.tuNghe ? ' checked' : '') + '> Robo nói xong tự nghe</label>' +
     '<button class="xam" data-l="ve-chon">← Chọn bé khác</button></div></div>';
