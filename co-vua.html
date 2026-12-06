@@ -479,6 +479,8 @@ function tick(){
 
 /* ---------- Chạm / chuột (điều khiển TV có con trỏ) ---------- */
 const BX=24,BY=40,SZ=60;
+/* bàn to (06/12): bảng bên phải từ PX; bàn 2D vẽ ở toạ độ gốc (ô 60) rồi PHÓNG K2 vào khoảng trống bên trái — khỏi sửa toạ độ viết cứng */
+const PX=660,PW=284,K2=1.055,OX2=58,OY2=4,B0X=BX-14,B0Y=BY-14;
 const LIST_Y={mode:[250,54],level:[150,44],color:[250,54],pause:[214,52],result:[300,54]};
 cv.addEventListener('pointerdown',e=>{
   audioInit();if(!armed)armed=true;
@@ -486,7 +488,7 @@ cv.addEventListener('pointerdown',e=>{
   const L=LIST_Y[state];
   if(state==='play'&&!promo&&isHumanTurn()&&!anim){
     if(use3d()){const s=sq3dAt(x,y);if(s){cur=xyOf(s);pick();}}
-    else if(x>=BX&&x<BX+8*SZ&&y>=BY&&y<BY+8*SZ){cur={x:Math.floor((x-BX)/SZ),y:Math.floor((y-BY)/SZ)};pick();}
+    else{const bx=(x-OX2)/K2+B0X,by=(y-OY2)/K2+B0Y;if(bx>=BX&&bx<BX+8*SZ&&by>=BY&&by<BY+8*SZ){cur={x:Math.floor((bx-BX)/SZ),y:Math.floor((by-BY)/SZ)};pick();}}
     return;
   }
   if(state==='play'&&promo){const i=Math.floor((x-(W/2-170))/85);if(y>230&&y<330&&i>=0&&i<4){promo.i=i;const m=promo.ms.find(q=>q.pr===[QQ,RR,BB,NN][i]);promo=null;if(m)doMove(m,false);}return;}
@@ -574,6 +576,7 @@ function drawGame(){
   if(use3d()){ctx.clearRect(0,0,W,H);draw3d();}
   else{
   bg();
+  ctx.save();ctx.translate(OX2,OY2);ctx.scale(K2,K2);ctx.translate(-B0X,-B0Y);
   if(dirty||!bdC)buildBoard();
   ctx.drawImage(bdC,BX-14,BY-14);
   const sx=x=>BX+x*SZ,sy=y=>BY+y*SZ;
@@ -590,24 +593,25 @@ function drawGame(){
   /* con trỏ */
   if(state==='play'&&isHumanTurn()&&!res){const k=1+.06*Math.sin(aT/8);ctx.save();ctx.translate(sx(cur.x)+30,sy(cur.y)+30);ctx.scale(k,k);
     ctx.strokeStyle=twoP?(G.side===0?'#ffffff':'#ff7ab0'):'#4cc9f0';ctx.lineWidth=5;ctx.strokeRect(-28,-28,56,56);ctx.restore();}
+  ctx.restore();
   }
   /* bảng bên phải */
-  const px=540;
-  ctx.fillStyle='rgba(0,0,0,.25)';rr(ctx,px,24,396,496,18);
-  txt(twoP?'2 bé chơi với nhau':'Cấp '+(lvl+1)+': '+LEVELS[lvl].ten,px+198,52,24,'#ffe066','#1c1c50');
-  if(!twoP)txt(LEVELS[lvl].mo,px+198,80,15,'#c9d4ee');
+  const px=PX,pw=PW,pc=px+pw/2,co=(t,sz,mw)=>{ctx.font='bold '+sz+'px "Segoe UI",Roboto,Arial,sans-serif';const w=ctx.measureText(t).width;return w>mw?Math.max(11,Math.floor(sz*mw/w)):sz;};
+  ctx.fillStyle='rgba(0,0,0,.25)';rr(ctx,px,24,pw,496,18);
+  const tde=twoP?'2 bé chơi với nhau':'Cấp '+(lvl+1)+': '+LEVELS[lvl].ten;txt(tde,pc,52,co(tde,24,pw-20),'#ffe066','#1c1c50');
+  if(!twoP)txt(LEVELS[lvl].mo,pc,80,co(LEVELS[lvl].mo,15,pw-16),'#c9d4ee');
   const turnW=G.side===0;
-  drawPiece(ctx,KK+(turnW?0:8),px+56,140,58);
+  drawPiece(ctx,KK+(turnW?0:8),px+44,140,54);
   const ai=!twoP&&G.side!==human;
-  txt(res?'Hết ván':ai?'Máy đang nghĩ'+'...'.slice(0,1+Math.floor(aT/15)%3):twoP?(turnW?'Lượt quân Trắng':'Lượt quân Đen'):'Đến lượt bé!',px+100,140,26,ai?'#c9d4ee':'#9dff7a','#1c1c50','left');
+  txt(res?'Hết ván':ai?'Máy đang nghĩ'+'...'.slice(0,1+Math.floor(aT/15)%3):twoP?(turnW?'Lượt quân Trắng':'Lượt quân Đen'):'Đến lượt bé!',px+80,140,co('Lượt quân Trắng',24,pw-90),ai?'#c9d4ee':'#9dff7a','#1c1c50','left');
   /* quân đã ăn được */
-  const capRow=(arr,y,lab)=>{txt(lab,px+20,y,15,'#c9d4ee',null,'left');arr.slice().sort((a,b)=>VAL[typOf(b)]-VAL[typOf(a)]).forEach((p,i)=>drawPiece(ctx,p,px+40+(i%14)*25,y+26+Math.floor(i/14)*28,30));};
+  const capRow=(arr,y,lab)=>{txt(lab,px+20,y,15,'#c9d4ee',null,'left');arr.slice().sort((a,b)=>VAL[typOf(b)]-VAL[typOf(a)]).forEach((p,i)=>drawPiece(ctx,p,px+32+(i%10)*25,y+26+Math.floor(i/10)*28,30));};
   capRow(capd[0],200,twoP?'Trắng đã ăn:':human===0?'Bé đã ăn:':'Máy đã ăn:');
   capRow(capd[1],280,twoP?'Đen đã ăn:':human===1?'Bé đã ăn:':'Máy đã ăn:');
-  if(msgT>0||(G&&inCheck(G)&&!res))txt(msgT>0?msg:'Vua đang bị chiếu!',px+198,380,20,'#ffd23f','#1c1c50');
-  if(!twoP&&LEVELS[lvl].elo&&SF.hong)txt('(máy cờ mạnh chưa chạy được — đang dùng máy cờ đơn giản)',px+198,410,13,'#ffd0a0');
+  if(msgT>0||(G&&inCheck(G)&&!res)){const t=msgT>0?msg:'Vua đang bị chiếu!';txt(t,pc,380,co(t,20,pw-16),'#ffd23f','#1c1c50');}
+  if(!twoP&&LEVELS[lvl].elo&&SF.hong)txt('(chưa chạy được máy cờ mạnh — đang dùng máy cờ đơn giản)',pc,410,co('(chưa chạy được máy cờ mạnh — đang dùng máy cờ đơn giản)',13,pw-12),'#ffd0a0');
   const lg=['A: chọn / đi quân','B: bỏ chọn','X: gợi ý nước đi','Y: đi lại','START: tạm dừng',use3d()?'LB/RB: xoay bàn':V3.ok?'V: bật hình 3D':''];
-  lg.forEach((s,i)=>txt(s,px+20+(i%2)*190,440+Math.floor(i/2)*26,16,'#fff',null,'left'));
+  lg.forEach((s,i)=>txt(s,px+14+(i%2)*140,440+Math.floor(i/2)*26,co(s,15,134),'#fff',null,'left'));
   /* phong cấp */
   if(promo){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,0,W,H);txt('Tốt phong thành quân gì?',W/2,190,32,'#ffe066','#1c1c50');
     [QQ,RR,BB,NN].forEach((t,i)=>{const x=W/2-170+i*85+42,a=i===promo.i;ctx.fillStyle=a?'#ffe066':'rgba(255,255,255,.25)';rr(ctx,x-38,236,76,86,14);drawPiece(ctx,t+G.side*8,x,282,66);});
@@ -619,8 +623,8 @@ function drawGame(){
    sha256 08fd7545…39e7 = tệp trong gói npm three@0.170.0 (gói khớp integrity registry). Nạp bằng import() động trong script thường
    (không thêm thẻ <script type="module"> — bộ kiểm game đọc MỘT khối script). Không có WebGL / thiếu tệp ⇒ V3.hong, chơi 2D như cũ.
    Canvas WebGL nằm DƯỚI canvas 2D: 2D xoá trong suốt rồi chỉ vẽ bảng bên phải + menu. Luật, máy cờ, điều khiển không đổi. */
-/* camera: đo bằng số 06/12 — 4 góc bàn chiếu ra màn hình x 25…523 (bảng bên phải từ 540), y ~128…440 */
-const V3={camR:13.6,camH:14.3,camT:.9,muon:true,ok:false,hong:false,T:null,g:null,r:null,sc:null,cam:null,den:null,quan:null,dong:null,khoa:'',hl:null,yaw:0,lech:0,rc:null,mat8:null,geo:{},mt:{}};
+/* camera: đo bằng số 06/12 (bàn to) — 4 góc bàn chiếu ra màn hình: xa x 114…546 y 91, gần x 12…648 y 487 (bảng bên phải từ PX=660); đỉnh vua xa y 46, đáy bàn y 501 */
+const V3={camR:10.8,camH:11.9,camT:.4,muon:true,ok:false,hong:false,T:null,g:null,r:null,sc:null,cam:null,den:null,quan:null,dong:null,khoa:'',hl:null,yaw:0,lech:0,rc:null,mat8:null,geo:{},mt:{}};
 try{V3.muon=localStorage.getItem('co-vua-3d')!=='0';}catch(e){}
 const use3d=()=>V3.ok&&V3.muon&&!!G;
 function load3d(){
@@ -642,7 +646,7 @@ function init3d(T){
   const r=new T.WebGLRenderer({canvas:g,antialias:!lite,powerPreference:'low-power'});
   r.setPixelRatio(1);r.setSize(W,H,false);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.outputColorSpace=T.SRGBColorSpace;
   const sc=new T.Scene();sc.background=new T.Color(0x24305e);
-  const cam=new T.PerspectiveCamera(34,W/H,.1,100);cam.setViewOffset(W,H,206,-18,W,H);   // bàn nằm bên trái, chừa chỗ bảng bên phải
+  const cam=new T.PerspectiveCamera(34,W/H,.1,100);cam.setViewOffset(W,H,150,4,W,H);   // bàn nằm bên trái, chừa chỗ bảng bên phải
   sc.add(new T.HemisphereLight(0xfff4e0,0x2a2a48,1.25));
   const d=new T.DirectionalLight(0xffffff,2.4);d.position.set(-5,12,7);d.castShadow=!lite;
   d.shadow.mapSize.set(1024,1024);Object.assign(d.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:32});d.shadow.bias=-.0006;sc.add(d);
