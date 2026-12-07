@@ -64,12 +64,28 @@ button.cam{background:var(--cam)} button.xanh{background:var(--xanh)} button.xam
 .be .nn{display:inline-block;margin-top:4px;font-size:13px;background:#efeaff;border-radius:8px;padding:2px 8px}
 .luyen{background:#e9fbe9;border:2px solid #2bb673;border-radius:14px;padding:8px 12px;margin-top:8px;text-align:center;font-size:18px}
 .luyen b{font-size:20px}
+.dong.he{justify-content:center}.dong.he .bong{background:#fff6d6;font-size:15px;max-width:90%}
+.bc table{width:100%;border-collapse:collapse;font-size:15px}.bc td,.bc th{padding:6px 4px;border-bottom:1px solid #eee;text-align:center}.bc td:first-child,.bc th:first-child{text-align:left}
+.bc h2{font-size:18px;margin:16px 0 6px}.cot7{display:flex;gap:6px;align-items:flex-end;height:110px;margin-top:6px}
+.cot7 div{flex:1;text-align:center;font-size:12px;color:#6b6590}.cot7 i{display:block;background:#6c4bd8;border-radius:6px 6px 0 0;margin-bottom:3px;min-height:2px}
+.loi-bc{background:#fff6f6;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:15px;text-align:left}.loi-bc .sai{color:#c62828;text-decoration:line-through}.loi-bc .dung{color:#1e7b3c;font-weight:700}
+.be .bc-nut{position:absolute;top:8px;left:8px;padding:6px 10px;font-size:15px;border-radius:10px}
 .dang-nghe{background:#fff0f0;border:2px dashed #e5484d;border-radius:14px;padding:8px 12px;margin-top:8px;text-align:center;font-size:19px;min-height:2.2em}
 .goi-y{background:#fff6d6;border-radius:12px;padding:8px 12px;margin-top:8px;font-size:17px;text-align:center}
 .loi{color:#e5484d;text-align:center;margin-top:8px}
 .mic{font-size:24px;padding:16px 30px;border-radius:40px;background:var(--cam)}
 .go{display:flex;gap:8px;margin-top:10px}.go input{flex:1;min-width:0;font-size:17px;padding:8px;border:2px solid #d9d2f5;border-radius:10px}
 details{color:#cfc7ff;margin-top:16px;font-size:14px} details input{width:min(360px,80vw);font-size:14px;padding:6px;border-radius:8px;border:2px solid #d9d2f5}
+/* #6–#11 (07/12/2026) */
+.thanh-hoc{text-align:center;font-size:15px;color:#5a5478;margin:2px 0}.tien{display:inline-block;width:90px;height:8px;background:#eee;border-radius:4px;vertical-align:middle;overflow:hidden}.tien i{display:block;height:100%;background:var(--xanh)}
+.cd-tuan{text-align:center;font-size:14px;margin:4px 0}.chip{font-size:14px;padding:4px 10px;border-radius:12px;margin:2px;background:#efeaff;color:#2a1d63}.chip.da{background:#dff5e3;color:#1e7b3c}
+.che-do{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:6px 0}.che-do button{font-size:15px;padding:8px 12px}
+.tranh{text-align:center;font-size:clamp(40px,9vw,64px);letter-spacing:6px;background:#f6f3ff;border-radius:16px;padding:8px;margin:6px 0}.tranh button{display:block;margin:4px auto 0;font-size:14px;padding:6px 12px;letter-spacing:0}
+.bong .tu{cursor:pointer}.bong .moi-tu{border-bottom:2px dotted #6c4bd8;font-weight:700}
+.xem-tu{display:block;background:#fff;border:1px solid #d9d2f5;border-radius:8px;padding:4px 8px;margin-top:4px;font-size:15px}
+.phat-am{display:block;font-size:14px;margin-top:4px}.phat-am small{display:block;color:#7a5200}
+.bc .chip{cursor:default}
+@media(max-width:600px){.cd-tuan,.che-do{white-space:nowrap;overflow-x:auto;flex-wrap:nowrap;justify-content:flex-start;-webkit-overflow-scrolling:touch}.che-do button{flex:none;font-size:14px;padding:6px 10px}.thanh-hoc{font-size:13px}.cd-tuan .xem-tu{white-space:normal}}
 </style>
 </head>
 <body>
@@ -97,7 +113,7 @@ function luu() {
   catch (e) { return false; }
 }
 
-let man = 'chon', dangSua = -1, thongBao = '', chat = null;
+let man = 'chon', dangSua = -1, dangXem = -1, thongBao = '', chat = null;
 const app = document.getElementById('app');
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -218,33 +234,218 @@ function chuDeMoi(b) {
 }
 function ghiNho(c, d) {   // sau mỗi câu Robo: lưu câu hỏi + sở thích mới vào hồ sơ bé
   const b = ds[c.i]; if (!b) return;
-  const q = cauHoiCuoi(d.noi);
+  const q = c.cheDo ? '' : cauHoiCuoi(d.noi);
   if (q && !(b.daHoi || []).some(x => gonCau(x) === gonCau(q))) b.daHoi = (b.daHoi || []).concat(q).slice(-MAX_DA_HOI);
   const n = String(d.nho || '').trim().slice(0, 80);
   if (n && !(b.soThich || []).some(x => x.toLowerCase() === n.toLowerCase())) b.soThich = (b.soThich || []).concat(n).slice(-MAX_SO_THICH);
-  if (++c.luotCd >= LUOT_DOI_CD) { c.chuDe = chuDeMoi(b); c.luotCd = 0; }
+  if (!c.cheDo && ++c.luotCd >= LUOT_DOI_CD) { c.chuDe = chuDeMoi(b); c.luotCd = 0; }
   luu();
 }
+
+/* ---------- SỔ HỌC (báo cáo ba mẹ #2) + ĐỘ KHÓ TỰ ĐIỀU CHỈNH (#3) — 07/12/2026, Sơn: "2 và 3 trước" ----------
+   Lưu cùng hồ sơ bé (trên máy, không gửi đi): tk.ngay[yyyy-mm-dd] = {buoi, giay, cau, tu, sai, ket, luyenDat, luyenSai} (giữ 90 ngày) ·
+   tk.loi[mã] = {n, vd:[2 ví dụ gần nhất]} (mã do máy chủ trả, loai_loi) · tk.capLs = lần đổi cấp.
+   Cấp 1–5 (tiếng Anh Pre-A1→B1, tiếng Hoa HSK 1→5), khởi đầu theo tuổi. Mỗi câu bé nói (đã nghe được) vào cửa sổ 6 câu gần nhất:
+   LÊN khi ≤1 câu sai + 0 lần kẹt + độ dài TB ≥ ngưỡng của cấp · XUỐNG khi ≥3 câu sai hoặc ≥2 lần kẹt. Ba mẹ khoá cấp ⇒ không tự đổi. */
+const CUA_SO = 6, NGUONG_EN = [0, 3, 5, 7, 9, 99], NGUONG_ZH = [0, 4, 6, 8, 11, 99];
+const TEN_CAP = { en: ['', 'Pre-A1 — từ cơ bản nhất, câu rất ngắn', 'A1 — câu đơn giản hằng ngày', 'A1+ — 2–3 câu, hỏi vì sao / thế nào', 'A2 — quá khứ, tương lai, nêu ý kiến', 'B1 — trò chuyện tự nhiên'],
+  zh: ['', 'HSK 1 — câu rất ngắn', 'HSK 1–2', 'HSK 2–3', 'HSK 3–4', 'HSK 4–5'] };
+const TEN_LOI = { thi: 'Thì của động từ (quá khứ / hiện tại)', dong_tu_s: 'He / She + động từ thêm s, am / is / are', so_nhieu: 'Số nhiều (thêm s)',
+  mao_tu: 'Mạo từ a / an / the', gioi_tu: 'Giới từ (in / on / at…)', trat_tu: 'Trật tự từ', thieu_tu: 'Thiếu từ', tu_vung: 'Dùng sai từ',
+  luong_tu: 'Lượng từ (个 / 只 / 本…)', tro_tu: 'Trợ từ (了 / 的 / 吗 / 呢)', khac: 'Lỗi khác' };
+const capKhoiDau = tuoi => tuoi <= 8 ? 1 : tuoi <= 11 ? 2 : tuoi <= 14 ? 3 : 4;
+const capHienTai = b => +b.capKhoa || +b.cap || capKhoiDau(+b.tuoi || 8);
+const ngayKhoa = d => { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const soTu = (t, zh) => zh ? (String(t || '').match(new RegExp('[' + HAN + ']', 'g')) || []).length : khoaChu(t).length;
+function soNgay(b) {
+  b.tk = b.tk || { ngay: {}, loi: {}, capLs: [] };
+  const k = ngayKhoa(), ng = b.tk.ngay;
+  if (!ng[k]) { ng[k] = { buoi: 0, giay: 0, cau: 0, tu: 0, sai: 0, ket: 0, luyenDat: 0, luyenSai: 0 };
+    const cu = Object.keys(ng).sort(); while (cu.length > 90) delete ng[cu.shift()]; }
+  return ng[k];
+}
+/* sau mỗi câu bé (đã có trả lời của Robo): cộng sổ + xét lên/xuống cấp. Trả câu báo đổi cấp hoặc '' */
+function ghiHoc(c, be, d) {
+  const b = ds[c.i]; if (!b) return '';
+  const day = soNgay(b), now = Date.now(), zh = laZh(c);
+  day.giay += Math.min(now - (c.tLuot || now), 120000) / 1000; c.tLuot = now;   // khoảng lặng > 2 phút không tính (bé bỏ đi chơi)
+  const ket = d.ket === true, nghe = !/^🎤/.test(be.noi), dai = nghe ? soTu(be.noi, zh) : 0;
+  if (ket) day.ket++;
+  if (!nghe) return '';
+  day.cau++; day.tu += dai;
+  if (be.sua) {
+    day.sai++;
+    const m = d.loai_loi || 'khac', L = b.tk.loi[m] = b.tk.loi[m] || { n: 0, vd: [] };
+    L.n++; L.vd = L.vd.concat({ sai: be.noi.slice(0, 120), dung: be.sua.slice(0, 120), giai: (be.giai || '').slice(0, 160), ngay: ngayKhoa() }).slice(-2);
+  }
+  c.cua = (c.cua || []).concat({ dai, sai: !!be.sua, ket }).slice(-CUA_SO);
+  if (+b.capKhoa || c.cua.length < CUA_SO) return '';
+  const cap = capHienTai(b), nSai = c.cua.filter(x => x.sai).length, nKet = c.cua.filter(x => x.ket).length,
+    tb = c.cua.reduce((a, x) => a + x.dai, 0) / c.cua.length, nguong = (zh ? NGUONG_ZH : NGUONG_EN)[cap];
+  let moi = cap;
+  if (nSai <= 1 && nKet === 0 && tb >= nguong && cap < 5) moi = cap + 1;
+  else if ((nSai >= 3 || nKet >= 2) && cap > 1) moi = cap - 1;
+  if (moi === cap) return '';
+  b.cap = moi; c.cua = [];
+  b.tk.capLs = (b.tk.capLs || []).concat({ ngay: ngayKhoa(), tu: cap, den: moi }).slice(-20);
+  return moi > cap ? '⬆ ' + c.be.ten + ' giỏi quá! Robo nói khó hơn một chút (cấp ' + moi + ')' : '⬇ Robo nói dễ hơn một chút cho ' + c.be.ten + ' nhé (cấp ' + moi + ')';
+}
+
+/* ---------- #11 LỘ TRÌNH CHỦ ĐIỂM (07/12/2026, Sơn: "tiếp các 6 trở đi") ----------
+   12 chủ điểm, mỗi tuần (tính từ thứ Hai) một chủ điểm, lần đầu mở trong tuần mới thì sang chủ điểm kế. Số từ đích theo cấp:
+   tiếng Anh 6 / 9 / 12 từ (cấp 1 / 2 / ≥3), tiếng Hoa 5 / 8 / 10 từ (HSK 1 → 3). Robo cài từ vào câu chuyện; bé NÓI được ≥ 2/3 số từ ⇒ xong chủ điểm. */
+const CHU_DIEM = [
+  { ten: 'Gia đình', en: 'Family', enTu: ['mum|mẹ', 'dad|bố', 'brother|anh / em trai', 'sister|chị / em gái', 'baby|em bé', 'grandma|bà', 'grandpa|ông', 'family|gia đình', 'love|yêu', 'together|cùng nhau', 'cousin|anh chị em họ', 'uncle|chú / bác / cậu'],
+    enMau: ['This is my ...', 'I love my ... because ...'], zh: [['爸爸', 'bàba', 'bố'], ['妈妈', 'māma', 'mẹ'], ['哥哥', 'gēge', 'anh trai'], ['姐姐', 'jiějie', 'chị gái'], ['弟弟', 'dìdi', 'em trai'], ['妹妹', 'mèimei', 'em gái'], ['家', 'jiā', 'nhà, gia đình'], ['爱', 'ài', 'yêu'], ['爷爷', 'yéye', 'ông nội'], ['奶奶', 'nǎinai', 'bà nội']], zhMau: ['这是我的…', '我家有…口人'] },
+  { ten: 'Con vật', en: 'Animals', enTu: ['cat|mèo', 'dog|chó', 'bird|chim', 'fish|cá', 'rabbit|thỏ', 'duck|vịt', 'horse|ngựa', 'tiger|hổ', 'monkey|khỉ', 'elephant|voi', 'giraffe|hươu cao cổ', 'dangerous|nguy hiểm'],
+    enMau: ['I like ...', 'A ... can ...'], zh: [['猫', 'māo', 'mèo'], ['狗', 'gǒu', 'chó'], ['鸟', 'niǎo', 'chim'], ['鱼', 'yú', 'cá'], ['马', 'mǎ', 'ngựa'], ['兔子', 'tùzi', 'thỏ'], ['熊猫', 'xióngmāo', 'gấu trúc'], ['老虎', 'lǎohǔ', 'hổ'], ['动物', 'dòngwù', 'động vật'], ['可爱', 'kě\'ài', 'dễ thương']], zhMau: ['我喜欢…', '…很可爱'] },
+  { ten: 'Đồ ăn', en: 'Food', enTu: ['rice|cơm', 'bread|bánh mì', 'egg|trứng', 'milk|sữa', 'apple|táo', 'banana|chuối', 'noodles|mì', 'chicken|thịt gà', 'water|nước', 'hungry|đói', 'delicious|ngon', 'vegetables|rau'],
+    enMau: ['I want some ...', 'My favourite food is ...'], zh: [['米饭', 'mǐfàn', 'cơm'], ['面条', 'miàntiáo', 'mì'], ['水', 'shuǐ', 'nước'], ['苹果', 'píngguǒ', 'quả táo'], ['鸡蛋', 'jīdàn', 'trứng gà'], ['牛奶', 'niúnǎi', 'sữa'], ['吃', 'chī', 'ăn'], ['喝', 'hē', 'uống'], ['饿', 'è', 'đói'], ['好吃', 'hǎochī', 'ngon']], zhMau: ['我想吃…', '…很好吃'] },
+  { ten: 'Màu sắc và đồ vật', en: 'Colours and things', enTu: ['red|đỏ', 'blue|xanh dương', 'green|xanh lá', 'yellow|vàng', 'black|đen', 'white|trắng', 'pink|hồng', 'ball|quả bóng', 'book|quyển sách', 'pen|bút', 'orange|màu cam', 'purple|tím'],
+    enMau: ['It is ...', 'My ... is ...'], zh: [['红色', 'hóngsè', 'màu đỏ'], ['蓝色', 'lánsè', 'màu xanh dương'], ['绿色', 'lǜsè', 'màu xanh lá'], ['黄色', 'huángsè', 'màu vàng'], ['白色', 'báisè', 'màu trắng'], ['黑色', 'hēisè', 'màu đen'], ['颜色', 'yánsè', 'màu sắc'], ['书', 'shū', 'sách'], ['笔', 'bǐ', 'bút'], ['球', 'qiú', 'quả bóng']], zhMau: ['这是什么颜色？', '我的…是…色的'] },
+  { ten: 'Trường học', en: 'School', enTu: ['teacher|thầy / cô giáo', 'friend|bạn', 'pencil|bút chì', 'bag|cặp sách', 'desk|bàn học', 'class|lớp học', 'read|đọc', 'write|viết', 'learn|học', 'homework|bài tập về nhà', 'lesson|bài học', 'playground|sân chơi'],
+    enMau: ['At school I ...', 'My friend can ...'], zh: [['学校', 'xuéxiào', 'trường học'], ['老师', 'lǎoshī', 'thầy / cô giáo'], ['同学', 'tóngxué', 'bạn cùng lớp'], ['朋友', 'péngyou', 'bạn bè'], ['书包', 'shūbāo', 'cặp sách'], ['学习', 'xuéxí', 'học'], ['写字', 'xiězì', 'viết chữ'], ['读书', 'dúshū', 'đọc sách'], ['上课', 'shàngkè', 'vào lớp'], ['作业', 'zuòyè', 'bài tập']], zhMau: ['我在学校…', '我的老师…'] },
+  { ten: 'Cơ thể', en: 'My body', enTu: ['head|đầu', 'eyes|mắt', 'ears|tai', 'nose|mũi', 'mouth|miệng', 'hands|bàn tay', 'legs|chân', 'feet|bàn chân', 'hair|tóc', 'tall|cao', 'strong|khỏe', 'healthy|khỏe mạnh'],
+    enMau: ['I have two ...', 'I can ... with my ...'], zh: [['头', 'tóu', 'đầu'], ['眼睛', 'yǎnjing', 'mắt'], ['耳朵', 'ěrduo', 'tai'], ['鼻子', 'bízi', 'mũi'], ['嘴巴', 'zuǐba', 'miệng'], ['手', 'shǒu', 'tay'], ['脚', 'jiǎo', 'bàn chân'], ['头发', 'tóufa', 'tóc'], ['高', 'gāo', 'cao'], ['健康', 'jiànkāng', 'khỏe mạnh']], zhMau: ['我有两只…', '我用…'] },
+  { ten: 'Quần áo và thời tiết', en: 'Clothes and weather', enTu: ['weather|thời tiết', 'hot|nóng', 'cold|lạnh', 'sunny|nắng', 'rainy|mưa', 'windy|có gió', 'coat|áo khoác', 'hat|mũ', 'shoes|giày', 'umbrella|ô / dù', 'wear|mặc', 'T-shirt|áo phông'],
+    enMau: ['It is ... today.', 'When it is ..., I wear ...'], zh: [['天气', 'tiānqì', 'thời tiết'], ['热', 'rè', 'nóng'], ['冷', 'lěng', 'lạnh'], ['下雨', 'xià yǔ', 'trời mưa'], ['晴天', 'qíngtiān', 'trời nắng'], ['衣服', 'yīfu', 'quần áo'], ['帽子', 'màozi', 'mũ'], ['鞋', 'xié', 'giày'], ['穿', 'chuān', 'mặc'], ['雨伞', 'yǔsǎn', 'ô / dù']], zhMau: ['今天很…', '天冷的时候我穿…'] },
+  { ten: 'Nhà của em', en: 'My home', enTu: ['house|ngôi nhà', 'room|căn phòng', 'bed|giường', 'kitchen|nhà bếp', 'table|cái bàn', 'chair|cái ghế', 'door|cửa ra vào', 'window|cửa sổ', 'sofa|ghế sofa', 'garden|khu vườn', 'clean|sạch / dọn dẹp', 'bathroom|phòng tắm'],
+    enMau: ['There is a ... in my ...', 'My room has ...'], zh: [['房间', 'fángjiān', 'căn phòng'], ['床', 'chuáng', 'giường'], ['桌子', 'zhuōzi', 'cái bàn'], ['椅子', 'yǐzi', 'cái ghế'], ['门', 'mén', 'cửa'], ['窗户', 'chuānghu', 'cửa sổ'], ['厨房', 'chúfáng', 'nhà bếp'], ['电视', 'diànshì', 'ti vi'], ['睡觉', 'shuìjiào', 'ngủ'], ['干净', 'gānjìng', 'sạch sẽ']], zhMau: ['我的房间里有…', '…在哪儿？'] },
+  { ten: 'Sở thích và thể thao', en: 'Hobbies and sports', enTu: ['play|chơi', 'football|bóng đá', 'swim|bơi', 'draw|vẽ', 'sing|hát', 'dance|nhảy múa', 'run|chạy', 'music|âm nhạc', 'game|trò chơi', 'bike|xe đạp', 'hobby|sở thích', 'team|đội'],
+    enMau: ['I like ...ing.', 'Can you ...?'], zh: [['喜欢', 'xǐhuan', 'thích'], ['玩', 'wán', 'chơi'], ['足球', 'zúqiú', 'bóng đá'], ['游泳', 'yóuyǒng', 'bơi'], ['画画', 'huà huà', 'vẽ tranh'], ['唱歌', 'chànggē', 'hát'], ['跳舞', 'tiàowǔ', 'nhảy múa'], ['跑步', 'pǎobù', 'chạy bộ'], ['音乐', 'yīnyuè', 'âm nhạc'], ['一起', 'yìqǐ', 'cùng nhau']], zhMau: ['我喜欢…', '你会…吗？'] },
+  { ten: 'Một ngày của em', en: 'My day', enTu: ['morning|buổi sáng', 'night|buổi tối', 'breakfast|bữa sáng', 'lunch|bữa trưa', 'dinner|bữa tối', 'today|hôm nay', 'tomorrow|ngày mai', 'yesterday|hôm qua', "o'clock|giờ (đúng)", 'brush|đánh (răng)', 'sleep|ngủ', 'wake|thức dậy'],
+    enMau: ["I wake up at ... o'clock.", 'Every day I ...'], zh: [['早上', 'zǎoshang', 'buổi sáng'], ['晚上', 'wǎnshang', 'buổi tối'], ['起床', 'qǐchuáng', 'thức dậy'], ['早饭', 'zǎofàn', 'bữa sáng'], ['今天', 'jīntiān', 'hôm nay'], ['明天', 'míngtiān', 'ngày mai'], ['昨天', 'zuótiān', 'hôm qua'], ['点', 'diǎn', 'giờ'], ['每天', 'měitiān', 'mỗi ngày'], ['刷牙', 'shuāyá', 'đánh răng']], zhMau: ['我…点起床', '每天我…'] },
+  { ten: 'Mua sắm và số đếm', en: 'Shopping and numbers', enTu: ['buy|mua', 'money|tiền', 'shop|cửa hàng', 'price|giá', 'cheap|rẻ', 'expensive|đắt', 'want|muốn', 'sell|bán', 'pay|trả tiền', 'twenty|hai mươi', 'hundred|trăm', 'count|đếm'],
+    enMau: ['How much is ...?', 'I want to buy ...'], zh: [['买', 'mǎi', 'mua'], ['卖', 'mài', 'bán'], ['钱', 'qián', 'tiền'], ['多少', 'duōshao', 'bao nhiêu'], ['块', 'kuài', 'đồng (tiền)'], ['商店', 'shāngdiàn', 'cửa hàng'], ['便宜', 'piányi', 'rẻ'], ['贵', 'guì', 'đắt'], ['想要', 'xiǎng yào', 'muốn có'], ['东西', 'dōngxi', 'đồ vật']], zhMau: ['…多少钱？', '我想买…'] },
+  { ten: 'Nơi chốn và đi lại', en: 'Places and travel', enTu: ['bus|xe buýt', 'car|ô tô', 'train|tàu hỏa', 'plane|máy bay', 'park|công viên', 'hospital|bệnh viện', 'market|chợ', 'near|gần', 'far|xa', 'left|bên trái', 'right|bên phải', 'map|bản đồ'],
+    enMau: ['I go to ... by ...', 'Where is the ...?'], zh: [['公共汽车', 'gōnggòng qìchē', 'xe buýt'], ['火车', 'huǒchē', 'tàu hỏa'], ['飞机', 'fēijī', 'máy bay'], ['公园', 'gōngyuán', 'công viên'], ['医院', 'yīyuàn', 'bệnh viện'], ['去', 'qù', 'đi'], ['坐', 'zuò', 'ngồi / đi (xe)'], ['远', 'yuǎn', 'xa'], ['近', 'jìn', 'gần'], ['哪儿', 'nǎr', 'ở đâu']], zhMau: ['我坐…去…', '…在哪儿？'] }];
+const khoaTuan = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return ngayKhoa(d); };
+function chuDiemTuan(b) {   // chủ điểm của tuần này cho bé (sang tuần mới ⇒ chủ điểm kế, xoá từ đã nói)
+  const tuan = khoaTuan();
+  if (!b.lt) b.lt = { i: 0, tuan, daNoi: {}, daXong: [] };
+  else if (b.lt.tuan !== tuan) { b.lt.i = (b.lt.i + 1) % CHU_DIEM.length; b.lt.tuan = tuan; b.lt.daNoi = {}; b.lt.xong = false; }
+  const t = CHU_DIEM[b.lt.i] || CHU_DIEM[0], cap = capHienTai(b);
+  if (b.nn === 'zh') return { ten: t.ten, en: t.en, tu: t.zh.slice(0, cap <= 1 ? 5 : cap === 2 ? 8 : 10).map(([tu, py, nghia]) => ({ tu, py, nghia })), mau: cap >= 2 ? t.zhMau : t.zhMau.slice(0, 1) };
+  return { ten: t.ten, en: t.en, tu: t.enTu.slice(0, cap <= 1 ? 6 : cap === 2 ? 9 : 12).map(x => { const [tu, nghia] = x.split('|'); return { tu, nghia }; }), mau: cap >= 2 ? t.enMau : t.enMau.slice(0, 1) };
+}
+const goiChuDiem = b => { const t = chuDiemTuan(b); return { ten: t.en, tu: t.tu.map(x => x.tu), mau: t.mau }; };
+/* bé đã NÓI từ đích chưa: tiếng Anh so theo chữ (nhận cả thêm/bớt s, es); tiếng Hoa tìm chuỗi chữ Hán */
+function coTu(noi, w, zh) {
+  if (zh) return String(noi || '').replace(/\s/g, '').includes(w);
+  const ks = khoaChu(noi), k = khoaChu(w).join(' ');
+  if (!k) return false;
+  return ks.some(x => x === k || x === k + 's' || x === k + 'es' || k === x + 's' || k === x + 'es');
+}
+
+/* ---------- #10 CHUỖI NGÀY + SAO + HUY HIỆU ----------
+   Mục tiêu 10 phút / ngày (giây trò chuyện trong sổ ngày). Chuỗi = số ngày liền nhau đạt mục tiêu (hôm nay chưa đạt thì tính tới hôm qua).
+   Sao: câu nói đúng ngay +1 · nói lại đạt +1 · xong chủ điểm +10. Lưu cùng hồ sơ bé: sao, tong {cau, luyenDat, ke, tranh}, chuoiMax, huy []. */
+const MUC_TIEU_PHUT = 10;
+function chuoi(b) {
+  const ng = (b.tk && b.tk.ngay) || {}, dat = i => { const x = ng[ngayKhoa(new Date(Date.now() - i * 864e5))]; return !!x && x.giay >= MUC_TIEU_PHUT * 60; };
+  let i = dat(0) ? 0 : 1, n = 0;
+  while (dat(i)) { n++; i++; }
+  return n;
+}
+const HUY = [['cau1', '🗣️ Câu đầu tiên', b => b.tong.cau >= 1], ['cau50', '💬 50 câu', b => b.tong.cau >= 50], ['cau200', '📣 200 câu', b => b.tong.cau >= 200],
+  ['cau1000', '🏆 1000 câu', b => b.tong.cau >= 1000], ['chuoi3', '🔥 Chuỗi 3 ngày', b => (b.chuoiMax || 0) >= 3], ['chuoi7', '🔥 Chuỗi 7 ngày', b => (b.chuoiMax || 0) >= 7],
+  ['chuoi30', '🌟 Chuỗi 30 ngày', b => (b.chuoiMax || 0) >= 30], ['noilai20', '🔁 Nói lại giỏi (20 lần)', b => b.tong.luyenDat >= 20],
+  ['ke20', '📖 Nhà kể chuyện (20 câu)', b => b.tong.ke >= 20], ['tranh20', '🖼️ Tả tranh giỏi (20 câu)', b => b.tong.tranh >= 20],
+  ['lencap', '⬆ Lên cấp lần đầu', b => ((b.tk && b.tk.capLs) || []).some(x => x.den > x.tu)],
+  ['cd1', '📚 Xong 1 chủ điểm', b => ((b.lt && b.lt.daXong) || []).length >= 1], ['cd4', '📚 Xong 4 chủ điểm', b => ((b.lt && b.lt.daXong) || []).length >= 4],
+  ['cd12', '🎓 Xong cả 12 chủ điểm', b => ((b.lt && b.lt.daXong) || []).length >= 12]];
+const tongMoi = b => (b.tong = Object.assign({ cau: 0, luyenDat: 0, ke: 0, tranh: 0 }, b.tong));
+function huyMoi(b) {   // huy hiệu vừa đạt (chưa có trong b.huy) ⇒ ghi lại + trả câu báo
+  tongMoi(b);
+  const co = b.huy || [], moi = HUY.filter(([id, , dk]) => !co.includes(id) && dk(b));
+  b.huy = co.concat(moi.map(x => x[0]));
+  return moi.map(x => '🏅 Huy hiệu mới: ' + x[1] + '!');
+}
+/* sau mỗi câu bé (cùng chỗ với ghiHoc): sao, tổng, từ chủ điểm, mục tiêu ngày, huy hiệu ⇒ các câu báo 'he' */
+function ghiThuong(c, be) {
+  const b = ds[c.i]; if (!b) return [];
+  const ra = [], nghe = !/^🎤/.test(be.noi), day = soNgay(b);
+  tongMoi(b);
+  if (nghe) {
+    b.tong.cau++; if (c.cheDo === 'ke_chuyen') b.tong.ke++; if (c.cheDo === 'ta_tranh') b.tong.tranh++;
+    if (!be.sua) b.sao = (b.sao || 0) + 1;
+    const t = chuDiemTuan(b), lt = b.lt;
+    for (const w of t.tu) if (!lt.daNoi[w.tu] && coTu(be.noi, w.tu, laZh(c))) lt.daNoi[w.tu] = 1;
+    const n = t.tu.filter(w => lt.daNoi[w.tu]).length;
+    if (!lt.xong && n >= Math.ceil(t.tu.length * 2 / 3)) {
+      lt.xong = true; lt.daXong = (lt.daXong || []).filter(x => x !== lt.i).concat(lt.i); b.sao = (b.sao || 0) + 10;
+      ra.push('📚 ' + c.be.ten + ' đã nói được ' + n + '/' + t.tu.length + ' từ của chủ điểm «' + t.ten + '» — thưởng 10 ⭐!');
+    }
+  }
+  if (day.giay >= MUC_TIEU_PHUT * 60 && !day.mt) {
+    day.mt = 1; const n = chuoi(b); b.chuoiMax = Math.max(b.chuoiMax || 0, n);
+    ra.push('🎉 Xong ' + MUC_TIEU_PHUT + ' phút hôm nay! 🔥 Chuỗi ' + n + ' ngày');
+  }
+  return ra.concat(huyMoi(b));
+}
+
+/* ---------- #9 KỂ CHUYỆN NỐI TIẾP / TẢ TRANH ---------- tranh = emoji (tự chọn, không ảnh của ai) + câu tả tiếng Anh gửi Robo */
+const TRANH = [
+  { h: '🏖️ ☀️ 🐕 ⚽ 🍦 ⛵', m: 'a sunny beach: a dog playing with a football, an ice cream on the sand and a sailing boat on the sea' },
+  { h: '🌳 🐿️ 🍎 🧺 🦋 🌼', m: 'a park: a squirrel in a tree, red apples in a picnic basket, a butterfly and yellow flowers' },
+  { h: '🏠 🌧️ 🐈 ☂️ 🌈', m: 'a house on a rainy day: a cat under an umbrella and a rainbow in the sky' },
+  { h: '🚀 🌙 ⭐ 👽 🪐', m: 'space: a rocket flying to the moon, stars, a friendly alien and a big planet with rings' },
+  { h: '🏫 📚 ✏️ 🎒 🍎', m: 'a classroom: books, a pencil, a school bag and an apple on the desk' },
+  { h: '🎂 🎈 🎁 🕯️ 🥳', m: 'a birthday party: a cake with candles, balloons, presents and a happy child in a party hat' },
+  { h: '🐄 🐖 🐓 🚜 🌾', m: 'a farm: a cow, a pig, a chicken, a tractor and a wheat field' },
+  { h: '❄️ ⛄ 🧣 🛷 🌲', m: 'winter: snow, a snowman with a scarf, a sled and a pine tree' },
+  { h: '🏪 🍌 🍞 🥛 🛒', m: 'a shop: bananas, bread, milk and a shopping cart' },
+  { h: '🦁 🐘 🦒 🦓 🌴', m: 'a zoo: a lion, an elephant, a giraffe, a zebra and palm trees' },
+  { h: '🍳 🥞 🍓 ☕ 🕖', m: "breakfast at seven o'clock: eggs in a pan, pancakes, strawberries and a cup of tea" },
+  { h: '🚗 🚌 🚦 🚲 🏙️', m: 'a city street: a car, a bus, traffic lights, a bicycle and tall buildings' },
+  { h: '🐠 🐙 🐢 🦀 🌊', m: 'under the sea: a fish, an octopus, a turtle, a crab and waves' },
+  { h: '⚽ 🏀 🏸 🏊 🥇', m: 'sports day: football, basketball, badminton, swimming and a gold medal' },
+  { h: '🎸 🎹 🥁 🎤 🎶', m: 'a music show: a guitar, a piano, drums, a microphone and music notes' },
+  { h: '🏕️ 🔥 🌌 🦉 🔦', m: 'camping at night: a tent, a campfire, a starry sky, an owl and a torch' }];
+const TRUYEN = ['a little dragon who is afraid of the dark', 'a cat who wants to fly', 'a robot who finds a lost puppy', 'a magic tree that grows sweets',
+  'a tiny mouse in a big city', 'a pirate who loses his map', 'a penguin who visits the desert', 'a girl who can talk to birds', 'a snowman in summer',
+  'a bear who opens a bakery', 'two friends who build a rocket', 'a turtle who wants to win a race'];
+const chonKhac = (kho, cu) => { const con = kho.filter(x => x !== cu); return con[Math.floor(Math.random() * con.length)]; };
+function doiCheDo(m) {   // đổi hoạt động ⇒ cuộc trò chuyện mới, Robo mở đầu
+  const c = chat; if (!c || c.cho) return;
+  roiChat(); c.cheDo = m; c.lich = []; c.luyen = null; c.goiY = ''; c.loi = ''; c.xemTu = null;
+  if (m === 'ta_tranh') c.tranh = chonKhac(TRANH, c.tranh);
+  if (m === 'ke_chuyen') c.truyen = chonKhac(TRUYEN, c.truyen);
+  hoiRobo(null);
+}
+
+/* ---------- #6 phát âm từng từ + #7 chạm từ: đọc MỘT từ, không kéo theo «Robo nói xong tự nghe» ---------- */
+function docTu(t, cham) {
+  const c = chat; if (!window.speechSynthesis || !c || c.dangNoi || c.nghe || c.cho || !t) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t);
+  if (laZh(c)) { u.lang = (giongZh && giongZh.lang) || 'zh-CN'; if (giongZh) u.voice = giongZh; u.rate = .82; }
+  else { u.lang = 'en-US'; if (giong) u.voice = giong; u.rate = cham ? .7 : .85; }
+  speechSynthesis.speak(u);
+}
+function ghiTuTra(b, w) { b.tuTra = (b.tuTra || []).filter(x => x.tu !== w.tu).concat({ tu: w.tu, nghia: w.nghia, py: w.py || '' }).slice(-30); luu(); }
 
 /* ---------- trò chuyện ---------- */
 const laZh = c => !!(c && c.be && c.be.nn === 'zh');
 function moChat(i) {
   const b = ds[i];
   chat = { i, be: { ten: b.ten.trim(), tuoi: +b.tuoi || 8, nn: b.nn === 'zh' ? 'zh' : 'en' }, lich: [], goiY: '', cho: false, nghe: false, mucAm: 0, daNoi: false, micBat: false,
-    dangNoi: false, tuNghe: chat ? chat.tuNghe : true, loi: '', huyNghe: null, xongNghe: null, chuDe: chuDeMoi(b), luotCd: 0 };
+    dangNoi: false, tuNghe: chat ? chat.tuNghe : true, loi: '', huyNghe: null, xongNghe: null, chuDe: chuDeMoi(b), luotCd: 0, cheDo: '', chiNghe: !!b.chiNghe, xemTu: null };
+  chuDiemTuan(b);
+  soNgay(b).buoi++; chat.tLuot = Date.now(); luu();
   man = 'chat'; ve();
   hoiRobo(null);
 }
 async function hoiRobo(cauBe, amThanh) {
   if (!roboUrl) { chat.loi = 'Chưa có địa chỉ máy chủ Robo (mục Cài đặt ở màn chọn bé).'; ve(); return; }
   const c = chat, luotBe = cauBe !== null || !!amThanh;
-  const lichTruoc = (luotBe ? c.lich.slice(0, -1) : c.lich).filter(m => !m.luyen).slice(-30).map(m => ({ ai: m.ai, noi: m.noi }));
+  const lichTruoc = (luotBe ? c.lich.slice(0, -1) : c.lich).filter(m => !m.luyen && m.ai !== 'he').slice(-30).map(m => ({ ai: m.ai, noi: m.noi }));
   const cuoi = luotBe ? c.lich[c.lich.length - 1] : null;
   c.cho = true; c.loi = ''; ve();
   try {
     const r = await fetch(roboUrl, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ ten: c.be.ten, tuoi: c.be.tuoi, ngon_ngu: c.be.nn, lich_su: lichTruoc, cau_be: amThanh ? null : cauBe,
-        da_hoi: (ds[c.i].daHoi || []).slice(-40), so_thich: (ds[c.i].soThich || []).slice(-MAX_SO_THICH), chu_de: c.chuDe,
+        cap_do: capHienTai(ds[c.i]), da_hoi: (ds[c.i].daHoi || []).slice(-40), so_thich: (ds[c.i].soThich || []).slice(-MAX_SO_THICH), chu_de: c.cheDo === 'ke_chuyen' ? c.truyen : c.cheDo ? undefined : c.chuDe, che_do: c.cheDo || undefined, tranh: c.cheDo === 'ta_tranh' ? c.tranh.m : undefined, chu_diem: goiChuDiem(ds[c.i]),
         am_thanh: amThanh ? { mime: 'audio/wav', b64: amThanh } : undefined }) });
     let d = null; try { d = await r.json(); } catch (e) { }
     if (!d) throw new Error('máy chủ trả ' + r.status);
@@ -253,7 +454,8 @@ async function hoiRobo(cauBe, amThanh) {
     if (amThanh && cuoi) cuoi.noi = (d.nghe || '').trim() || '🎤 (Robo chưa nghe rõ)';
     c.luyen = null;
     if (cuoi && d.sua && !khopCau(d.sua, cuoi.noi)) { cuoi.sua = d.sua; cuoi.suaPy = d.sua_pinyin || ''; cuoi.giai = d.giai_thich || ''; c.luyen = { cau: d.sua.trim(), py: d.sua_pinyin || '', lan: 0 }; }
-    c.lich.push({ ai: 'robot', noi: d.noi, py: d.pinyin || '', nghia: d.nghia || '' });
+    c.lich.push({ ai: 'robot', noi: d.noi, py: d.pinyin || '', nghia: d.nghia || '', tuMoi: Array.isArray(d.tu_moi) ? d.tu_moi : [] });
+    if (cuoi) for (const bao of [ghiHoc(c, cuoi, d)].concat(ghiThuong(c, cuoi))) if (bao) c.lich.push({ ai: 'he', noi: bao });
     ghiNho(c, d);
     c.goiY = d.goi_y || ''; c.cho = false; ve();
     roboNoi(d.noi, c.luyen ? () => moiLuyen(c) : undefined);
@@ -317,12 +519,19 @@ async function kiemLuyen(b64, text) {
   if (chat !== c || man !== 'chat') return;
   if (b64) be.noi = (d.nghe || '').trim() || '🎤 (Robo chưa nghe rõ)';
   const dung = typeof d.dung === 'boolean' ? d.dung : khopCau(b64 ? d.nghe : be.noi, cau);
-  be.dat = dung; c.luyen.lan++;
+  be.dat = dung; c.luyen.lan++; be.phatAm = Array.isArray(d.phat_am) ? d.phat_am : [];
+  { const bb = ds[c.i], day = soNgay(bb); if (dung) day.luyenDat++; else day.luyenSai++;
+    tongMoi(bb); if (dung) { bb.tong.luyenDat++; bb.sao = (bb.sao || 0) + 1; }
+    const pa = bb.tk.phatAm = bb.tk.phatAm || {}; for (const p of be.phatAm) pa[p.tu] = (pa[p.tu] || 0) + 1;
+    const ks = Object.keys(pa); if (ks.length > 60) delete pa[ks.sort((x, y) => pa[x] - pa[y])[0]];
+    luu(); }
   const xong = dung || c.luyen.lan >= LUYEN_TOI_DA;
   const zh = laZh(c), coMay = typeof d.dung === 'boolean' && d.noi;
   let loi = coMay ? d.noi : dung ? (zh ? '太棒了！' : 'Great job!') : (zh ? '差一点！再听一次：' : 'Almost! Listen: ') + cau;
   if (!dung && xong) loi += zh ? ' 没关系，我们继续聊吧！' : ' Good try! Let\'s keep talking.';
   c.lich.push({ ai: 'robot', noi: loi, py: coMay ? d.pinyin || '' : '', nghia: coMay ? d.nghia || '' : '', luyen: true });
+  for (const x of huyMoi(ds[c.i])) c.lich.push({ ai: 'he', noi: x });
+  luu();
   c.cho = false;
   if (xong) c.luyen = null;
   ve();
@@ -444,13 +653,14 @@ function veRobo(cls) {
 function ve() {
   if (man === 'chat') return veChat();
   if (man === 'sua') return veSua();
+  if (man === 'bao-cao') return veBaoCao();
   veChon();
 }
 function veChon() {
   app.innerHTML = veRobo('') + '<h1>Robo Trò Chuyện</h1><p class="phu">Chạm vào bé để trò chuyện với Robo</p>' +
     '<div class="luoi">' + ds.map((b, i) => b.ten.trim() ?
-      '<div class="be" tabindex="0" data-l="chat" data-i="' + i + '">' + anhBe(i) + '<div class="ten">' + esc(b.ten) + '</div><div class="tuoi">' + esc(b.tuoi) + ' tuổi</div><div class="nn">' + (b.nn === 'zh' ? '🇨🇳 Tiếng Hoa' : '🇬🇧 Tiếng Anh') + '</div>' +
-      '<button class="xam sua-be" data-l="sua" data-i="' + i + '" title="Sửa tên, tuổi, ảnh">✏️</button></div>' :
+      '<div class="be" tabindex="0" data-l="chat" data-i="' + i + '">' + anhBe(i) + '<div class="ten">' + esc(b.ten) + '</div><div class="tuoi">' + esc(b.tuoi) + ' tuổi</div><div class="nn">' + (b.nn === 'zh' ? '🇨🇳 Tiếng Hoa' : '🇬🇧 Tiếng Anh') + '</div>' + ((b.sao || chuoi(b)) ? '<div class="nn">🔥 ' + chuoi(b) + ' · ⭐ ' + (b.sao || 0) + '</div>' : '') +
+      '<button class="xam sua-be" data-l="sua" data-i="' + i + '" title="Sửa tên, tuổi, ảnh">✏️</button><button class="xam bc-nut" data-l="bao-cao" data-i="' + i + '" title="Báo cáo học">📊</button></div>' :
       '<div class="be" tabindex="0" data-l="sua" data-i="' + i + '" style="opacity:.75"><div class="anh chu" style="background:#c9c2ea">＋</div><div class="ten">Thêm bé</div></div>').join('') + '</div>' +
     (thongBao ? '<p class="loi" style="background:#fff;border-radius:10px;padding:6px">' + esc(thongBao) + '</p>' : '') +
     (CO_MIC ? '' : '<p class="loi" style="background:#fff;border-radius:10px;padding:6px">Trình duyệt này không ghi âm được — vẫn có thể gõ chữ.</p>') +
@@ -467,17 +677,89 @@ function veSua() {
     (b.anh ? '<button class="xam" data-l="xoa-anh">Bỏ ảnh</button>' : '') + '</div>' +
     '<label>Tên (để trống = không có bé này)</label><input id="oTen" type="text" maxlength="20" value="' + esc(b.ten) + '">' +
     '<label>Tuổi (Robo nói dễ hay khó theo tuổi)</label><input id="oTuoi" type="number" min="4" max="18" value="' + esc(b.tuoi) + '">' +
+    '<label>Cấp độ</label><select id="oCap" style="font-size:18px;padding:8px;border:2px solid #d9d2f5;border-radius:10px;width:100%"><option value="0">Tự điều chỉnh (đang cấp ' + capHienTai(Object.assign({}, b, { capKhoa: 0 })) + ')</option>' +
+      [1, 2, 3, 4, 5].map(k => '<option value="' + k + '"' + (+b.capKhoa === k ? ' selected' : '') + '>Khoá cấp ' + k + ' — ' + TEN_CAP[b.nn === 'zh' ? 'zh' : 'en'][k] + '</option>').join('') + '</select>' +
     '<label>Robo nói tiếng</label><select id="oNn" style="font-size:18px;padding:8px;border:2px solid #d9d2f5;border-radius:10px;width:100%"><option value="en"' + (b.nn === 'zh' ? '' : ' selected') + '>🇬🇧 Tiếng Anh</option><option value="zh"' + (b.nn === 'zh' ? ' selected' : '') + '>🇨🇳 Tiếng Hoa (phổ thông, chữ giản thể)</option></select>' +
     ((b.daHoi || []).length || (b.soThich || []).length ? '<label>🧠 Robo nhớ về bé</label><div class="nho" style="text-align:left">' + (b.soThich && b.soThich.length ? 'Robo biết: ' + esc(b.soThich.join(' · ')) + '<br>' : '') + 'Đã hỏi ' + (b.daHoi || []).length + ' câu, đã nói ' + (b.cdDung || []).length + ' chủ đề.</div><div class="hang"><button class="xam" data-l="xoa-nho">Xoá trí nhớ của Robo</button></div>' : '') +
     (thongBao ? '<p class="loi">' + esc(thongBao) + '</p>' : '') +
     '<div class="hang"><button class="xanh" data-l="luu-be">✔ Lưu</button><button class="xam" data-l="ve-chon">Huỷ</button></div></div>';
 }
+/* BÁO CÁO cho ba mẹ: tuần này / tuần trước · 7 ngày · lỗi hay gặp + ví dụ thật · cấp độ · Robo biết gì */
+function tongNgay(b, tu, den) {   // cộng các ngày trong [tu, den] (tính bằng số ngày trước hôm nay)
+  const t = { buoi: 0, giay: 0, cau: 0, tu: 0, sai: 0, ket: 0, luyenDat: 0, luyenSai: 0 }, ng = (b.tk && b.tk.ngay) || {};
+  for (let i = tu; i <= den; i++) { const x = ng[ngayKhoa(new Date(Date.now() - i * 864e5))]; if (x) for (const k in t) t[k] += x[k] || 0; }
+  return t;
+}
+function veBaoCao() {
+  const i = dangXem, b = ds[i], zh = b.nn === 'zh', cap = capHienTai(b);
+  const a = tongNgay(b, 0, 6), p = tongNgay(b, 7, 13), coDl = b.tk && Object.keys(b.tk.ngay || {}).length;
+  const pt = (x, y) => y ? Math.round(x / y * 100) + '%' : '—', tb = t => t.cau ? (t.tu / t.cau).toFixed(1) : '—';
+  const dong = (ten, f) => '<tr><td>' + ten + '</td><td><b>' + f(a) + '</b></td><td>' + f(p) + '</td></tr>';
+  const ngay7 = [6, 5, 4, 3, 2, 1, 0].map(k => { const d = new Date(Date.now() - k * 864e5), x = ((b.tk && b.tk.ngay) || {})[ngayKhoa(d)] || {}; return { nhan: k ? d.getDate() + '/' + (d.getMonth() + 1) : 'Nay', cau: x.cau || 0 }; });
+  const max = Math.max(1, ...ngay7.map(x => x.cau));
+  const loi = Object.entries((b.tk && b.tk.loi) || {}).sort((x, y) => y[1].n - x[1].n).slice(0, 4);
+  app.innerHTML = '<div class="the bc"><div class="dau">' + anhBe(i) + '<h1 style="margin:0;font-size:22px;color:#2a1d63">📊 ' + esc(b.ten) + '</h1></div>' +
+    '<div class="trang-thai">' + (zh ? '🇨🇳 Tiếng Hoa' : '🇬🇧 Tiếng Anh') + ' · Cấp ' + cap + '/5 — ' + esc(TEN_CAP[zh ? 'zh' : 'en'][cap]) + (+b.capKhoa ? ' (ba mẹ khoá)' : ' (tự điều chỉnh)') + '</div>' +
+    (!coDl ? '<p class="nho">Chưa có dữ liệu — cho bé trò chuyện với Robo trước nhé.</p>' :
+      '<table><tr><th></th><th>7 ngày qua</th><th>7 ngày trước</th></tr>' +
+      dong('Số buổi', t => t.buoi) + dong('Phút trò chuyện', t => Math.round(t.giay / 60)) + dong('Câu bé nói', t => t.cau) +
+      dong('Câu dài trung bình (' + (zh ? 'chữ Hán' : 'từ') + ')', tb) + dong('Câu đúng ngay', t => pt(t.cau - t.sai, t.cau)) +
+      dong('Nói lại đạt', t => t.luyenDat + t.luyenSai ? t.luyenDat + '/' + (t.luyenDat + t.luyenSai) : '—') + dong('Lần bị kẹt', t => t.ket) + '</table>' +
+      '<h2>Số câu bé nói — 7 ngày</h2><div class="cot7">' + ngay7.map(x => '<div><i style="height:' + Math.round(x.cau / max * 90) + 'px"></i>' + x.cau + '<br>' + x.nhan + '</div>').join('') + '</div>' +
+      '<h2>Lỗi hay gặp</h2>' + (loi.length ? loi.map(([m, L]) => '<div class="loi-bc"><b>' + esc(TEN_LOI[m] || m) + '</b> — ' + L.n + ' lần' +
+        L.vd.map(v => '<br><span class="sai">' + esc(v.sai) + '</span> → <span class="dung">' + esc(v.dung) + '</span>' + (v.giai ? '<br><small>💡 ' + esc(v.giai) + '</small>' : '')).join('') + '</div>').join('') : '<p class="nho">Chưa có lỗi nào được ghi.</p>') +
+      ((b.tk.capLs || []).length ? '<h2>Đổi cấp</h2><p class="nho" style="text-align:left">' + b.tk.capLs.slice(-6).map(x => x.ngay.slice(8) + '/' + x.ngay.slice(5, 7) + ': cấp ' + x.tu + ' → ' + x.den).join(' · ') + '</p>' : '') +
+      veBaoCaoThem(b) +
+      ((b.soThich || []).length ? '<h2>Robo biết về bé</h2><p class="nho" style="text-align:left">' + esc(b.soThich.join(' · ')) + '</p>' : '')) +
+    '<div class="hang"><button class="xam" data-l="ve-chon">← Quay lại</button></div></div>';
+}
+function veBaoCaoThem(b) {
+  const t = chuDiemTuan(b), lt = b.lt, pa = Object.entries(b.tk.phatAm || {}).sort((x, y) => y[1] - x[1]).slice(0, 8), huy = HUY.filter(x => (b.huy || []).includes(x[0]));
+  return '<h2>Thói quen</h2><p class="nho" style="text-align:left">🔥 Chuỗi ' + chuoi(b) + ' ngày (dài nhất ' + Math.max(b.chuoiMax || 0, chuoi(b)) + ') · ⭐ ' + (b.sao || 0) + ' sao · mục tiêu ' + MUC_TIEU_PHUT + ' phút / ngày</p>' +
+    '<h2>Huy hiệu</h2><p style="text-align:left">' + (huy.length ? huy.map(x => '<span class="chip da">' + esc(x[1]) + '</span>').join('') : '<span class="nho">Chưa có huy hiệu.</span>') + '</p>' +
+    '<h2>Chủ điểm tuần: ' + esc(t.ten) + '</h2><p style="text-align:left">' + t.tu.map(w => '<span class="chip' + (lt.daNoi[w.tu] ? ' da' : '') + '">' + (lt.daNoi[w.tu] ? '✓ ' : '') + esc(w.tu) + '</span>').join('') +
+    '<br><span class="nho">Đã nói ' + t.tu.filter(w => lt.daNoi[w.tu]).length + '/' + t.tu.length + ' từ' + ((lt.daXong || []).length ? ' · đã xong: ' + esc(lt.daXong.map(i => (CHU_DIEM[i] || {}).ten).join(', ')) : '') + '</span></p>' +
+    (pa.length ? '<h2>Từ cần luyện phát âm</h2><p style="text-align:left">' + pa.map(([w, n]) => '<span class="chip">' + esc(w) + ' ×' + n + '</span>').join('') + '</p>' : '') +
+    ((b.tuTra || []).length ? '<h2>Từ bé đã chạm xem nghĩa</h2><p class="nho" style="text-align:left">' + b.tuTra.slice(-12).map(w => esc(w.tu) + (w.py ? ' (' + esc(w.py) + ')' : '') + ': ' + esc(w.nghia)).join(' · ') + '</p>' : '');
+}
+/* thanh trên màn trò chuyện: chuỗi · sao · mục tiêu hôm nay · từ chủ điểm tuần (chạm để nghe + xem nghĩa) */
+function veThanhHoc(c) {
+  const b = ds[c.i], day = soNgay(b), ph = Math.min(MUC_TIEU_PHUT, Math.floor(day.giay / 60)), t = chuDiemTuan(b), da = b.lt.daNoi, x = c.xemCd != null ? t.tu[c.xemCd] : null;
+  return '<div class="thanh-hoc">🔥 ' + chuoi(b) + ' ngày · ⭐ ' + (b.sao || 0) + ' · Hôm nay ' + ph + '/' + MUC_TIEU_PHUT + ' phút <span class="tien"><i style="width:' + Math.round(ph / MUC_TIEU_PHUT * 100) + '%"></i></span></div>' +
+    '<div class="cd-tuan">📚 ' + esc(t.ten) + ': ' + t.tu.map((w, j) => '<button class="chip' + (da[w.tu] ? ' da' : '') + '" data-l="tu-cd" data-j="' + j + '">' + (da[w.tu] ? '✓ ' : '') + esc(w.tu) + '</button>').join('') +
+    (x ? '<span class="xem-tu">🔎 <b>' + esc(x.tu) + '</b>' + (x.py ? ' (' + esc(x.py) + ')' : '') + ' — ' + esc(x.nghia) + '</span>' : '') + '</div>';
+}
+function veCheDo(c) {
+  return '<div class="che-do">' + [['', '💬 Trò chuyện'], ['ke_chuyen', '📖 Kể chuyện'], ['ta_tranh', '🖼️ Tả tranh']].map(([k, t]) =>
+    '<button class="' + (c.cheDo === k ? '' : 'xam') + '" data-l="che-do" data-m="' + k + '"' + (c.cho || c.nghe ? ' disabled' : '') + '>' + t + '</button>').join('') +
+    '<button class="' + (c.chiNghe ? '' : 'xam') + '" data-l="chi-nghe">🎧 Chỉ nghe' + (c.chiNghe ? ': bật' : '') + '</button></div>' +
+    (c.cheDo === 'ta_tranh' && c.tranh ? '<div class="tranh">' + esc(c.tranh.h) + '<button class="xam" data-l="tranh-khac"' + (c.cho || c.nghe ? ' disabled' : '') + '>🔄 Tranh khác</button></div>' : '');
+}
+/* chữ của Robo: tiếng Anh — mỗi chữ chạm được (đọc), từ mới gạch chân có nghĩa; tiếng Hoa — chỉ từ mới chạm được */
+function veNoiRobo(m, k) {
+  const moi = m.tuMoi || [];
+  if (laZh(chat)) {
+    let h = esc(m.noi);
+    moi.forEach((w, j) => { h = h.split(esc(w.tu)).join('<span class="tu moi-tu" data-l="tu" data-m="' + k + '" data-j="' + j + '">' + esc(w.tu) + '</span>'); });
+    return h;
+  }
+  const dsMoi = moi.map(w => w.tu.toLowerCase());
+  return String(m.noi).split(/([A-Za-z][A-Za-z'’-]*)/).map((p, j) => j % 2 ? '<span class="tu' + (dsMoi.includes(p.toLowerCase()) ? ' moi-tu' : '') + '" data-l="tu" data-m="' + k + '" data-w="' + esc(p) + '">' + esc(p) + '</span>' : esc(p)).join('');
+}
+function veBongRobo(m, k) {
+  const c = chat, x = c.xemTu && c.xemTu.m === k ? c.xemTu : null;
+  if (c.chiNghe && !m.hien && !m.luyen) return '<div class="dong robot"><div class="bong">🎧 Nghe Robo rồi trả lời nhé <button class="xam chip" data-l="nghe-m" data-m="' + k + '">🔊 Nghe lại</button><button class="xam chip" data-l="hien-chu" data-m="' + k + '">👀 Hiện chữ</button></div></div>';
+  return '<div class="dong robot"><div class="bong">' + veNoiRobo(m, k) + (m.py ? '<span class="py">' + esc(m.py) + '</span>' : '') + (m.nghia ? '<span class="nghia">' + esc(m.nghia) + '</span>' : '') +
+    (x ? '<span class="xem-tu">🔎 <b>' + esc(x.tu) + '</b>' + (x.py ? ' (' + esc(x.py) + ')' : '') + (x.nghia ? ' — ' + esc(x.nghia) : '') + '</span>' : '') + '</div></div>';
+}
+const vePhatAm = m => (m.phatAm || []).length ? '<span class="phat-am">🗣️ Luyện thêm: ' + m.phatAm.map(p => '<button class="chip" data-l="nghe-tu" data-t="' + esc(p.tu) + '">🔊 ' + esc(p.tu) + '</button>' + (p.meo ? '<small>' + esc(p.meo) + '</small>' : '')).join('') + '</span>' : '';
+function veGiu() { const k = document.getElementById('khungChat'), t = k ? k.scrollTop : 0; ve(); const k2 = document.getElementById('khungChat'); if (k2) k2.scrollTop = t; }
 function veChat() {
   const c = chat;
   const tt = c.cho ? '🤔 Robo đang nghĩ…' : c.nghe ? '👂 Robo đang nghe ' + esc(c.be.ten) + (c.dangLuyen ? ' nói lại' : '') + '…' : c.dangNoi ? '🔊 Robo đang nói…' : '';
   /* câu của bé: chữ sai gạch đỏ; câu sửa: chữ đúng tô xanh; dưới là giải thích tiếng Việt */
   const bongBe = m => {
-    if (m.luyen) return (m.dat === true ? '✅ ' : m.dat === false ? '🔄 ' : '🔁 ') + esc(m.noi);
+    if (m.luyen) return (m.dat === true ? '✅ ' : m.dat === false ? '🔄 ' : '🔁 ') + esc(m.noi) + vePhatAm(m);
     if (!m.sua) return esc(m.noi);
     const s = soChu(m.noi, m.sua);
     return veChu(s.a, 'sai') + '<span class="sua">✏️ Nói đúng hơn: ' + veChu(s.b, 'moi') + (m.suaPy ? ' (' + esc(m.suaPy) + ')' : '') + '</span>' + (m.giai ? '<span class="giai">💡 ' + esc(m.giai) + '</span>' : '');
@@ -486,9 +768,8 @@ function veChat() {
   app.innerHTML =
     '<div class="the">' +
     '<div class="dau">' + veRobo(c.dangNoi ? 'noi' : c.nghe ? 'nghe' : '') + anhBe(c.i) + '</div>' +
-    '<div class="trang-thai">' + (tt || esc(c.be.ten) + ' và <b>Robo</b>') + '</div>' +
-    '<div class="khung-chat" id="khungChat">' + c.lich.map(m => m.ai === 'robot' ?
-      '<div class="dong robot"><div class="bong">' + esc(m.noi) + (m.py ? '<span class="py">' + esc(m.py) + '</span>' : '') + (m.nghia ? '<span class="nghia">' + esc(m.nghia) + '</span>' : '') + '</div></div>' :
+    '<div class="trang-thai">' + (tt || esc(c.be.ten) + ' và <b>Robo</b>') + '</div>' + veThanhHoc(c) + veCheDo(c) +
+    '<div class="khung-chat" id="khungChat">' + c.lich.map((m, k) => m.ai === 'he' ? '<div class="dong he"><div class="bong">' + esc(m.noi) + '</div></div>' : m.ai === 'robot' ? veBongRobo(m, k) :
       '<div class="dong be-noi">' + anhBe(c.i) + '<div class="bong">' + bongBe(m) + '</div></div>').join('') + '</div>' +
     (c.nghe ? '<div class="dang-nghe" id="dangNghe"></div>' : '') +
     (dangLuyen ? '<div class="luyen">🔁 ' + esc(c.be.ten) + ' nói lại câu đúng nhé' + (c.luyen.lan ? ' (lần ' + (c.luyen.lan + 1) + ')' : '') + ':<br><b>' + esc(c.luyen.cau) + '</b>' + (c.luyen.py ? '<span class="py">' + esc(c.luyen.py) + '</span>' : '') +
@@ -518,11 +799,13 @@ app.addEventListener('click', e => {
   const l = b.dataset.l, i = b.dataset.i === undefined ? -1 : +b.dataset.i;
   if (l === 'sua') { e.stopPropagation(); dangSua = i; thongBao = ''; man = 'sua'; ve(); }
   else if (l === 'chat') { thongBao = ''; moChat(i); }
+  else if (l === 'bao-cao') { e.stopPropagation(); dangXem = i; man = 'bao-cao'; ve(); }
   else if (l === 'xoa-anh') { delete ds[dangSua].anh; luu(); ve(); }
   else if (l === 'xoa-nho') { if (confirm('Xoá trí nhớ của Robo về bé này (câu đã hỏi, sở thích, chủ đề đã nói)?')) { delete ds[dangSua].daHoi; delete ds[dangSua].soThich; delete ds[dangSua].cdDung; luu(); ve(); } }
   else if (l === 'luu-be') {
     const ten = document.getElementById('oTen').value.trim().slice(0, 20), tuoi = Math.min(18, Math.max(4, +document.getElementById('oTuoi').value || 8));
     ds[dangSua].ten = ten; ds[dangSua].tuoi = tuoi; ds[dangSua].nn = (document.getElementById('oNn') || {}).value === 'zh' ? 'zh' : 'en';
+    ds[dangSua].capKhoa = Math.min(5, Math.max(0, +((document.getElementById('oCap') || {}).value) || 0));
     thongBao = luu() ? '' : 'Không lưu được (bộ nhớ trình duyệt đầy hoặc bị chặn).';
     man = 'chon'; ve();
   }
@@ -533,6 +816,18 @@ app.addEventListener('click', e => {
   else if (l === 'luyen-bo') boLuyen();
   else if (l === 'xong-noi') { if (chat && chat.xongNghe) chat.xongNghe(); }
   else if (l === 'nghe-lai') { const r = [...chat.lich].reverse().find(m => m.ai === 'robot'); if (r) roboNoi(r.noi); }
+  else if (l === 'tu') {
+    const k = +b.dataset.m, m = chat && chat.lich[k];
+    if (m) { const moi = m.tuMoi || [], w = b.dataset.w || (moi[+b.dataset.j] || {}).tu || '', info = moi.find(x => x.tu.toLowerCase() === w.toLowerCase());
+      chat.xemTu = { m: k, tu: w, py: info && info.py || '', nghia: info ? info.nghia : '' }; if (info) ghiTuTra(ds[chat.i], info); docTu(w); veGiu(); }
+  }
+  else if (l === 'tu-cd') { if (chat) { const j = +b.dataset.j, t = chuDiemTuan(ds[chat.i]).tu[j]; if (t) { chat.xemCd = j; docTu(t.tu); veGiu(); } } }
+  else if (l === 'nghe-tu') docTu(b.dataset.t, true);
+  else if (l === 'che-do') doiCheDo(b.dataset.m || '');
+  else if (l === 'tranh-khac') doiCheDo('ta_tranh');
+  else if (l === 'chi-nghe') { if (chat) { chat.chiNghe = ds[chat.i].chiNghe = !chat.chiNghe; luu(); veGiu(); } }
+  else if (l === 'hien-chu') { const m = chat && chat.lich[+b.dataset.m]; if (m) { m.hien = true; veGiu(); } }
+  else if (l === 'nghe-m') { const m = chat && chat.lich[+b.dataset.m]; if (m) roboNoi(m.noi); }
   else if (l === 'gui') { const o = document.getElementById('oGo'); if (o && o.value.trim()) beNoi(o.value); }
 });
 app.addEventListener('change', async e => {
