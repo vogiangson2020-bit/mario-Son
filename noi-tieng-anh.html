@@ -503,8 +503,7 @@ function roboNoi(text, sau) {
   c.dangNoi = true; ve();
   speechSynthesis.speak(u);
 }
-/* ---------- LUYỆN LẠI câu đúng: Robo đọc câu đã sửa, bé nói lại; đúng ⇒ khen; sai ⇒ thử thêm (tối đa 2 lần), rồi trò chuyện tiếp ---------- */
-const LUYEN_TOI_DA = 2;
+/* ---------- LUYỆN LẠI câu đúng: Robo đọc câu đã sửa, bé nói lại; đúng ⇒ khen; sai (kể cả còn từ phát âm sai) ⇒ nói lại TỚI KHI ĐÚNG (08/12, Sơn), muốn thôi ⇒ «Bỏ qua» ---------- */
 function moiLuyen(c) {
   if (chat !== c || !c.luyen) return;
   roboNoi((laZh(c) ? '请跟我说：' : c.be.tuoi <= 8 ? 'Say it with me: ' : 'Can you say: ') + c.luyen.cau, () => {
@@ -512,6 +511,14 @@ function moiLuyen(c) {
   });
 }
 function boLuyen() { if (chat) { chat.luyen = null; ve(); } }
+/* LỜI ROBO Ở LƯỢT NÓI LẠI do TRANG tự nói, không gọi mô hình (08/12/2026, Sơn: «câu này app tự nói không dùng mô hình để tránh mất lượt») */
+function loiLuyen(c, dat, phatAm) {
+  const cau = c.luyen.cau, tu = phatAm.length ? phatAm[0].tu : '';
+  if (laZh(c)) return dat ? { noi: '太棒了！你说对了！', py: 'tài bàng le! nǐ shuō duì le!', nghia: 'Giỏi quá! Con nói đúng rồi!' }
+    : { noi: '再说一次：' + cau, py: 'zài shuō yí cì: ' + (c.luyen.py || ''), nghia: 'Con nói lại cho đúng nhé' + (tu ? ' — chú ý chữ ' + tu : '') + '!' };
+  return dat ? { noi: (c.be.tuoi <= 8 ? 'Great job! ' : 'Perfect! ') + 'You said it right!', py: '', nghia: '' }
+    : { noi: (tu ? 'Say "' + tu + '" clearly. ' : 'Almost! ') + 'Say it again: ' + cau, py: '', nghia: '' };
+}
 /* chấm bằng máy chủ (bản ghi âm hoặc chữ gõ). Máy chủ chưa cập nhật (không trả "dung") ⇒ tự so lời bé nghe được với câu đúng */
 async function kiemLuyen(b64, text) {
   const c = chat;
@@ -529,18 +536,18 @@ async function kiemLuyen(b64, text) {
   }
   if (chat !== c || man !== 'chat') return;
   if (b64) be.noi = (d.nghe || '').trim() || '🎤 (Robo chưa nghe rõ)';
-  const dung = typeof d.dung === 'boolean' ? d.dung : khopCau(b64 ? d.nghe : be.noi, cau);
-  be.dat = dung; c.luyen.lan++; be.phatAm = Array.isArray(d.phat_am) ? d.phat_am : [];
+  const phatAm = Array.isArray(d.phat_am) ? d.phat_am : [];
+  const dung = (typeof d.dung === 'boolean' ? d.dung : khopCau(b64 ? d.nghe : be.noi, cau)) && !phatAm.length;   // còn từ phát âm sai ⇒ CHƯA đạt (08/12)
+  be.dat = dung; c.luyen.lan++; be.phatAm = phatAm;
   { const bb = ds[c.i], day = soNgay(bb); if (dung) day.luyenDat++; else day.luyenSai++;
     tongMoi(bb); if (dung) { bb.tong.luyenDat++; bb.sao = (bb.sao || 0) + 1; }
     const pa = bb.tk.phatAm = bb.tk.phatAm || {}; for (const p of be.phatAm) pa[p.tu] = (pa[p.tu] || 0) + 1;
     const ks = Object.keys(pa); if (ks.length > 60) delete pa[ks.sort((x, y) => pa[x] - pa[y])[0]];
     luu(); }
-  const xong = dung || c.luyen.lan >= LUYEN_TOI_DA;
-  const zh = laZh(c), coMay = typeof d.dung === 'boolean' && d.noi;
-  let loi = coMay ? d.noi : dung ? (zh ? '太棒了！' : 'Great job!') : (zh ? '差一点！再听一次：' : 'Almost! Listen: ') + cau;
-  if (!dung && xong) loi += zh ? ' 没关系，我们继续聊吧！' : ' Good try! Let\'s keep talking.';
-  c.lich.push({ ai: 'robot', noi: loi, py: coMay ? d.pinyin || '' : '', nghia: coMay ? d.nghia || '' : '', luyen: true });
+  const xong = dung;   // nói lại TỚI KHI ĐÚNG mới qua câu mới (08/12, Sơn)
+  const coMay = dung && typeof d.dung === 'boolean' && d.noi, tu = loiLuyen(c, dung, phatAm);   // bé chưa đạt ⇒ luôn lời của TRANG
+  const loi = coMay ? d.noi : tu.noi;
+  c.lich.push({ ai: 'robot', noi: loi, py: coMay ? d.pinyin || '' : tu.py, nghia: coMay ? d.nghia || '' : tu.nghia, luyen: true });
   for (const x of huyMoi(ds[c.i])) c.lich.push({ ai: 'he', noi: x });
   luu();
   c.cho = false;
