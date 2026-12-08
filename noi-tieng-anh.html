@@ -436,6 +436,25 @@ function moChat(i) {
   man = 'chat'; ve();
   hoiRobo(null);
 }
+/* GỌI ROBO (08/12/2026, ảnh Sơn chụp iPhone: bé thấy nguyên văn «Gemini báo lỗi 503 … high demand» dù máy chủ đã tự gọi lại 1 lần):
+   Gemini quá tải ⇒ chờ CHO_GOI_LAI rồi gọi lại 1 lần nữa; vẫn bận / mất mạng ⇒ câu dễ hiểu cho bé (deHieu), KHÔNG đưa nguyên văn kỹ thuật.
+   Lỗi khác (thiếu khoá, sai vùng, 429 hết lượt — câu tiếng Việt của máy chủ) giữ nguyên để ba mẹ biết đường sửa. */
+const CHO_GOI_LAI = 2500;
+const deHieu = m => Object.assign(new Error(m), { deHieu: true });
+async function guiRobo(body) {
+  for (let lan = 0; ; lan++) {
+    let r, d = null;
+    try { r = await fetch(roboUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body }); }
+    catch (e) { throw deHieu('Không kết nối được Robo — con kiểm tra mạng rồi thử lại nhé.'); }
+    try { d = await r.json(); } catch (e) { }
+    const ban = d ? !!d.loi && /lỗi 50[03]|high demand|UNAVAILABLE|Không gọi được Gemini/i.test(d.loi) : r.status >= 502;
+    if (ban && lan === 0) { await new Promise(x => setTimeout(x, CHO_GOI_LAI)); continue; }
+    if (ban) throw deHieu('Robo đang bận một chút. Con bấm nói lại nhé!');
+    if (!d) throw new Error('máy chủ trả ' + r.status);
+    if (d.loi) throw new Error(d.loi);
+    return d;
+  }
+}
 async function hoiRobo(cauBe, amThanh) {
   if (!roboUrl) { chat.loi = 'Chưa có địa chỉ máy chủ Robo (mục Cài đặt ở màn chọn bé).'; ve(); return; }
   const c = chat, luotBe = cauBe !== null || !!amThanh;
@@ -443,13 +462,9 @@ async function hoiRobo(cauBe, amThanh) {
   const cuoi = luotBe ? c.lich[c.lich.length - 1] : null;
   c.cho = true; c.loi = ''; ve();
   try {
-    const r = await fetch(roboUrl, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ten: c.be.ten, tuoi: c.be.tuoi, ngon_ngu: c.be.nn, lich_su: lichTruoc, cau_be: amThanh ? null : cauBe,
+    const d = await guiRobo(JSON.stringify({ ten: c.be.ten, tuoi: c.be.tuoi, ngon_ngu: c.be.nn, lich_su: lichTruoc, cau_be: amThanh ? null : cauBe,
         cap_do: capHienTai(ds[c.i]), da_hoi: (ds[c.i].daHoi || []).slice(-40), so_thich: (ds[c.i].soThich || []).slice(-MAX_SO_THICH), chu_de: c.cheDo === 'ke_chuyen' ? c.truyen : c.cheDo ? undefined : c.chuDe, che_do: c.cheDo || undefined, tranh: c.cheDo === 'ta_tranh' ? c.tranh.m : undefined, chu_diem: goiChuDiem(ds[c.i]),
-        am_thanh: amThanh ? { mime: 'audio/wav', b64: amThanh } : undefined }) });
-    let d = null; try { d = await r.json(); } catch (e) { }
-    if (!d) throw new Error('máy chủ trả ' + r.status);
-    if (d.loi) throw new Error(d.loi);
+        am_thanh: amThanh ? { mime: 'audio/wav', b64: amThanh } : undefined }));
     if (chat !== c || man !== 'chat') return;
     if (amThanh && cuoi) cuoi.noi = (d.nghe || '').trim() || '🎤 (Robo chưa nghe rõ)';
     c.luyen = null;
@@ -462,7 +477,7 @@ async function hoiRobo(cauBe, amThanh) {
   } catch (e) {
     if (chat !== c || man !== 'chat') return;
     if (amThanh && cuoi) cuoi.noi = '🎤 (chưa gửi được)';
-    c.cho = false; c.loi = 'Robo chưa trả lời được: ' + e.message; ve();
+    c.cho = false; c.loi = e.deHieu ? e.message : 'Robo chưa trả lời được: ' + e.message; ve();
   }
 }
 /* sau(): việc làm khi Robo nói xong (mặc định: tự nghe câu trả lời nếu bật «Robo nói xong tự nghe") */
@@ -506,15 +521,11 @@ async function kiemLuyen(b64, text) {
   c.lich.push(be); c.cho = true; c.loi = ''; ve();
   let d = null;
   try {
-    const r = await fetch(roboUrl, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ten: c.be.ten, tuoi: c.be.tuoi, ngon_ngu: c.be.nn, lich_su: [], luyen: cau, cau_be: b64 ? null : be.noi,
-        am_thanh: b64 ? { mime: 'audio/wav', b64 } : undefined }) });
-    try { d = await r.json(); } catch (e) { }
-    if (!d) throw new Error('máy chủ trả ' + r.status);
-    if (d.loi) throw new Error(d.loi);
+    d = await guiRobo(JSON.stringify({ ten: c.be.ten, tuoi: c.be.tuoi, ngon_ngu: c.be.nn, lich_su: [], luyen: cau, cau_be: b64 ? null : be.noi,
+        am_thanh: b64 ? { mime: 'audio/wav', b64 } : undefined }));
   } catch (e) {
     if (chat !== c) return;
-    c.cho = false; be.noi = b64 ? '🎤 (chưa gửi được)' : be.noi; c.loi = 'Robo chưa chấm được: ' + e.message; ve(); return;
+    c.cho = false; be.noi = b64 ? '🎤 (chưa gửi được)' : be.noi; c.loi = e.deHieu ? e.message : 'Robo chưa chấm được: ' + e.message; ve(); return;
   }
   if (chat !== c || man !== 'chat') return;
   if (b64) be.noi = (d.nghe || '').trim() || '🎤 (Robo chưa nghe rõ)';
@@ -850,6 +861,19 @@ document.addEventListener('keydown', e => {
   else if (man === 'chon' && e.key === 'Enter' && e.target.classList && e.target.classList.contains('be')) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && man === 'chat') { roiChat(); ve(); } });
+/* TỰ CẬP NHẬT (07/12/2026, Sơn: «1 link duy nhất bấm vào là xài», bỏ ?v=): GitHub Pages cho giữ bản cũ 10 phút (Cache-Control max-age=600, đo 07/12).
+   Mở trang ⇒ hỏi lại máy chủ với cache 'reload' (lấy bản mới VÀ ghi đè bộ đệm); Last-Modified mới hơn bản đang chạy ⇒ tải lại 1 lần
+   (sessionStorage chặn vòng lặp). Đang trò chuyện ⇒ không tải lại, để lần mở sau. file:// / thiếu Last-Modified / lỗi mạng ⇒ im lặng. */
+function tuCapNhat() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  fetch(location.pathname, { cache: 'reload' }).then(r => {
+    const moi = Date.parse(r.headers.get('last-modified') || ''), dang = Date.parse(document.lastModified);
+    if (!r.ok || !(moi > dang + 1000) || man !== 'chon') return;
+    try { if (sessionStorage.getItem('robo-da-tai-lai') === String(moi)) return; sessionStorage.setItem('robo-da-tai-lai', String(moi)); } catch (e) { return; }
+    location.reload();
+  }).catch(() => {});
+}
+tuCapNhat();
 ve();
 </script>
 </body>
